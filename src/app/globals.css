@@ -1,12 +1,12 @@
 /* ------------------------------------------------------------------ tokens */
 :root {
   /* live palette — rewritten every frame by ScrollDirector from src/data/fragrances.ts */
-  --bgA: #f2efee;
-  --bgB: #e2dcda;
-  --glow: #ffffff;
-  --ink: #1c1416;
-  --muted: #574a4c;
-  --accent: #8f5f68;
+  --bgA: #0a1923;
+  --bgB: #142b38;
+  --glow: #d9e6ee;
+  --ink: #f4f1ef;
+  --muted: #c4cbcf;
+  --accent: #e8c4ca;
 
   --gutter: clamp(1.25rem, 4vw, 4rem);
   --top: clamp(4.5rem, 9vh, 6.5rem);
@@ -126,7 +126,7 @@ a {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 40%;
+  object-position: 50% 30%;
   display: block;
 }
 .backdrop__video {
@@ -154,35 +154,27 @@ a {
   -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
   mask-image: radial-gradient(closest-side, #000 72%, transparent);
 }
-/* wide screens: the square film sits right of the title, its left edge dissolving into the page */
-.backdrop .backdrop__photo {
-  left: auto;
-  right: 0;
-  width: min(100vh, 62vw);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%);
-  mask-image: linear-gradient(90deg, transparent, #000 22%);
-}
-/* a soft daylight veil under the opening copy, so the small print stays legible over the portrait */
+/* the opening: the campaign portrait fills the screen, a dusk veil low on the left carries the copy */
 .scene--silhouette .hero::before {
   content: "";
   position: absolute;
   z-index: -1;
   left: calc(-1 * var(--gutter));
   bottom: -8svh;
-  width: min(52rem, 70vw);
-  height: 70svh;
-  background: radial-gradient(ellipse at 0% 100%, rgb(242 239 238 / 0.92) 0%, rgb(242 239 238 / 0.6) 45%, transparent 72%);
+  width: min(60rem, 80vw);
+  height: 75svh;
+  background: radial-gradient(ellipse at 0% 100%, rgb(8 20 30 / 0.78) 0%, rgb(8 20 30 / 0.45) 45%, transparent 72%);
   pointer-events: none;
 }
 @media (max-width: 760px) {
-  /* phones: the portrait holds the top of the screen and fades out above the copy */
-  .backdrop .backdrop__photo {
-    left: 0;
-    width: 100%;
-    height: auto;
-    bottom: 40%;
-    -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent);
-    mask-image: linear-gradient(180deg, #000 80%, transparent);
+  /* phones: keep her face in the frame */
+  .backdrop__film {
+    object-position: 44% 30%;
+  }
+  .scene--silhouette .hero::before {
+    width: 100vw;
+    height: 62svh;
+    background: linear-gradient(0deg, rgb(8 20 30 / 0.85) 0%, rgb(8 20 30 / 0.55) 55%, transparent);
   }
   .backdrop .backdrop__still--pink {
     top: 43%;

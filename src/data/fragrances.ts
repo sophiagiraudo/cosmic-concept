@@ -333,8 +333,8 @@ export const clayMaterial: MaterialParams = {
 };
 
 export const scenePalettes: Record<"velvet" | "matter" | "studio" | "closing", Palette> = {
-  // the opening follows the campaign portrait: soft daylight on white
-  velvet: { bgA: "#f2efee", bgB: "#e2dcda", glow: "#ffffff", ink: "#1c1416", muted: "#574a4c", accent: "#8f5f68" },
+  // the opening follows the campaign portrait: night blue around her face
+  velvet: { bgA: "#0a1923", bgB: "#142b38", glow: "#d9e6ee", ink: "#f4f1ef", muted: "#c4cbcf", accent: "#e8c4ca" },
   // the making: dusk mauve, the Cosmic box colour in low light
   matter: { bgA: "#3b242b", bgB: "#86565f", glow: "#f0c3c9", ink: "#fbf1f1", muted: "#ecd0d3", accent: "#f6cdd3" },
   studio: { bgA: "#ddd1cc", bgB: "#b6a39e", glow: "#fff8f4", ink: "#1f1718", muted: "#584a4c", accent: "#7d5a62" },

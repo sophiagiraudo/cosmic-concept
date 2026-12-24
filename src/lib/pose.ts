@@ -76,7 +76,7 @@ export function computePose(s: StoryState): Pose {
 
   // opening: the bottle forms beside the campaign portrait, then steps to the centre
   const toCentre = smoothstep(0.12, 0.85, p.silhouette);
-  let x = lerp(m ? 0.78 : 2.55, 0, toCentre);
+  let x = lerp(m ? 0.78 : 2.85, 0, toCentre);
   let y = lerp(m ? -0.6 : 0.1, 0, toCentre);
   x = lerp(x, m ? 0 : 0.95, inCollection);
   y = lerp(y, m ? 0.42 : 0, inCollection);

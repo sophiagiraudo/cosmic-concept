@@ -1,6 +1,6 @@
 /**
  * Campaign media for the backdrops (© Kylie Cosmetics, from kyliecosmetics.com), sized for the web.
- *   - the Cosmic 2.0 film's first frame, as the hero poster (needs the dev server on :4610)
+ *   - the hero: a seamless loop of the Cosmic 2.0 film's portrait, and its first frame as the poster
  *   - the Cosmic "pink shadow" still and the 2.0 "the scent" still
  *   - the 2.0 pen spray, cut out of the 2.0 size photograph with a local segmentation model
  *   - the three films, re-encoded from the 4K originals to web sizes (ffmpeg-static, H.264)
@@ -9,7 +9,6 @@
 import { removeBackground } from "@imgly/background-removal-node";
 import ffmpeg from "ffmpeg-static";
 import { execFileSync } from "node:child_process";
-import { chromium } from "playwright";
 import sharp from "sharp";
 import fs from "node:fs";
 
@@ -20,7 +19,11 @@ const encode = (src, out, scale) =>
   execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vf", `scale=${scale}:flags=lanczos`, "-an",
     "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "29", "-maxrate", "3.5M", "-bufsize", "7M",
     "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]);
-encode("assets-in/media/2-0-d2d9af5159e84d02b9168931c6d4362a.mp4", "public/video/cosmic-hero-film.mp4", "1080:1080"); // 2.0 film, square
+// hero: the film's portrait (its first 2.4 s), played forward then backward so the loop has no cut
+execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", "assets-in/media/2-0-7ea9c418c7d84c97b4300dbe7c64f960.mp4",
+  "-filter_complex", "[0:v]trim=0:2.4,setpts=PTS-STARTPTS,scale=1600:-2:flags=lanczos,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0[v]",
+  "-map", "[v]", "-an", "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "27", "-maxrate", "3.5M", "-bufsize", "7M",
+  "-pix_fmt", "yuv420p", "-movflags", "+faststart", "public/video/cosmic-hero-face.mp4"]);
 encode("assets-in/media/2-0-7ea9c418c7d84c97b4300dbe7c64f960.mp4", "public/video/cosmic-2-0-splash.mp4", "1600:-2"); // 2.0 film, wide
 encode("assets-in/media/intense-4k.mp4", "public/video/cosmic-intense.mp4", "1600:-2");
 const write = async (pipeline, file) => {
@@ -40,21 +43,6 @@ await write(
   "public/products/cosmic-2-0-pen.webp",
 );
 
-// hero poster: the film's opening frame
-const browser = await chromium.launch({ channel: "chrome" });
-const page = await browser.newPage();
-await page.goto("http://localhost:4610/video/cosmic-hero-film.mp4");
-const data = await page.evaluate(async () => {
-  const v = document.querySelector("video");
-  v.muted = true;
-  v.pause();
-  await new Promise((r) => (v.readyState > 0 ? r() : (v.onloadedmetadata = r)));
-  v.currentTime = 0.4;
-  await new Promise((r) => (v.onseeked = r));
-  const c = document.createElement("canvas");
-  c.width = c.height = 1200;
-  c.getContext("2d").drawImage(v, 0, 0, 1200, 1200);
-  return c.toDataURL("image/png");
-});
-await browser.close();
-await write(sharp(Buffer.from(data.split(",")[1], "base64")).webp({ quality: 78 }), "public/photos/cosmic-hero-poster.webp");
+// hero poster: the loop's first frame
+const frame = execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", "public/video/cosmic-hero-face.mp4", "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"]);
+await write(sharp(frame).webp({ quality: 74 }), "public/photos/cosmic-hero-poster.webp");

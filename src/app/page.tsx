@@ -32,19 +32,19 @@ export default function Page() {
         </a>
       </header>
 
-      {/* official campaign media behind the live scene (© Kylie Cosmetics): the 2.0 film opens the page,
+      {/* official campaign media behind the live scene (© Kylie Cosmetics): a loop of the 2.0 film's portrait opens the page,
           then each fragrance has its own still or film in the collection and the notes */}
       <div className="backdrop">
         <div className="backdrop__photo">
           <video
             className="backdrop__film"
-            src={asset("/video/cosmic-hero-film.mp4")}
+            src={asset("/video/cosmic-hero-face.mp4")}
             poster={asset("/photos/cosmic-hero-poster.webp")}
             muted
             loop
             playsInline
             preload="none"
-            aria-label="Campaign film: Kylie Jenner holds a Cosmic bottle to the light, then the chrome bottle rises from a splash of water (© Kylie Cosmetics)"
+            aria-label="Campaign film, looped: Kylie Jenner holds the chrome Cosmic bottle to her face (© Kylie Cosmetics)"
           />
         </div>
         {/* the stills load once the visitor nears the collection (data-src, set by ScrollDirector) */}

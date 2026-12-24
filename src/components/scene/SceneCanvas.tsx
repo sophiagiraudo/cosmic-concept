@@ -307,7 +307,8 @@ function SoftShadow({ follow }: { follow: React.RefObject<THREE.Group | null> })
     if (!m || !src) return;
     m.position.set(src.position.x, src.position.y + 0.005, 0);
     m.scale.setScalar(src.scale.x * 1.9);
-    (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - computePose(story).form.clay * 0.4);
+    // none over the opening film: the bottle floats in front of the portrait
+    (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - computePose(story).form.clay * 0.4) * (1 - mediaCover(story).photo);
   });
   return (
     <mesh ref={mesh} rotation-x={-Math.PI / 2} renderOrder={1}>
@@ -369,9 +370,6 @@ const TRIO2 = [
   { x: 0.5, y: -0.25, h: 1.25, tilt: 0.16, dir: 1, delay: 0.24 },
 ];
 const PEN = { x: -0.08, y: 1.0, h: 1.2, tilt: -0.05 };
-/** Intense, notes: how deep the bottle sinks into the paint (share of its height), and where the surface sits */
-const DIVE_DEPTH = 0.6;
-const POOL_Y = 0.12;
 
 function useTexture(url: string) {
   const [tex, setTex] = useState<THREE.Texture | null>(null);
@@ -391,45 +389,6 @@ function useTexture(url: string) {
     };
   }, [url]);
   return tex;
-}
-
-/** A glossy pool of red paint and its ripple ring, drawn once on canvases. */
-function makePaintTextures() {
-  const pool = document.createElement("canvas");
-  pool.width = pool.height = 256;
-  let g = pool.getContext("2d")!;
-  let grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grd.addColorStop(0, "rgba(120,6,14,1)");
-  grd.addColorStop(0.3, "rgba(168,14,24,1)");
-  grd.addColorStop(0.62, "rgba(196,28,36,0.95)");
-  grd.addColorStop(1, "rgba(196,28,36,0)");
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 256, 256);
-  // wet highlights: soft arcs on the far side of the pool
-  g.strokeStyle = "rgba(255,190,190,0.5)";
-  g.lineCap = "round";
-  for (const [r, a0, a1, w] of [[70, 3.6, 5.0, 5], [96, 3.9, 4.7, 3], [48, 4.2, 5.3, 2.5]] as const) {
-    g.lineWidth = w;
-    g.beginPath();
-    g.arc(128, 128, r, a0, a1);
-    g.stroke();
-  }
-  const ring = document.createElement("canvas");
-  ring.width = ring.height = 256;
-  g = ring.getContext("2d")!;
-  grd = g.createRadialGradient(128, 128, 84, 128, 128, 128);
-  grd.addColorStop(0, "rgba(210,40,46,0)");
-  grd.addColorStop(0.45, "rgba(232,70,74,0.95)");
-  grd.addColorStop(0.6, "rgba(255,170,170,0.8)");
-  grd.addColorStop(1, "rgba(210,40,46,0)");
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 256, 256);
-  const toTex = (c: HTMLCanvasElement) => {
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  };
-  return { pool: toTex(pool), ring: toTex(ring) };
 }
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -480,22 +439,14 @@ function Rig() {
     });
     return { solids, pivots };
   }, []);
-  // Intense: the paint the bottle sinks into
-  const paint = useMemo(() => makePaintTextures(), []);
-  const poolRoot = useRef<THREE.Group>(null);
-  const pool = useRef<THREE.Mesh>(null);
-  const ripples = useRef<(THREE.Mesh | null)[]>([]);
-  const dive = useRef(0);
   useEffect(
     () => () => {
       slab.dispose();
       capSolid.dispose();
       trioSlabs.forEach((s) => s.dispose());
       trio2.solids.forEach((s) => s.dispose());
-      paint.pool.dispose();
-      paint.ring.dispose();
     },
-    [slab, capSolid, trioSlabs, trio2, paint],
+    [slab, capSolid, trioSlabs, trio2],
   );
   const sculpt = useRef<THREE.Group>(null);
   const group = useRef<THREE.Group>(null);
@@ -606,35 +557,10 @@ function Rig() {
       const opacity = smoothstep(0.25, 1, photoOn) * dip * (1 - smoothstep(0, 0.6, trioK));
       slab.set(t, opacity, PHOTO_HEIGHT, Math.min(formed, c.grain, 1 - trioK * 0.85), backOpacity);
       slab.group.visible = photoOn > 0.01;
-      // Intense, notes: the bottle slowly sinks into a pool of red paint
-      const diveOn = story.notesVariant === 2 && c.notes > 0.5 ? 1 : 0;
-      dive.current = damp(dive.current, diveOn, calm ? 30 : 0.45, dtc);
-      const dv = dive.current;
-      const sink = easeInOut(clamp(dv)) * DIVE_DEPTH * PHOTO_HEIGHT;
-      slab.group.position.y = -sink;
       // the making: the sphere lifts off and tips away while the body re-forms from grains below it
       const lifting = c.lift > 0.002;
       const neck = slab.neck;
-      slab.clip(dv > 0.004 ? (POOL_Y + sink) / PHOTO_HEIGHT : -1, lifting ? neck : 2);
-      const pm = pool.current;
-      if (pm) {
-        const grow = smoothstep(0, 0.25, dv);
-        pm.visible = dv > 0.004;
-        // undo the group's spin so the pool always lies flat towards the camera
-        poolRoot.current?.rotation.set(0, -c.rotY, -c.tiltZ, "ZYX");
-        pm.scale.set(2.6 * (0.35 + 0.65 * grow), 2.6 * (0.35 + 0.65 * grow), 1);
-        (pm.material as THREE.MeshBasicMaterial).opacity = grow;
-      }
-      ripples.current.forEach((r, i) => {
-        if (!r) return;
-        const phase = (time * 0.32 + i / 3) % 1;
-        const live = smoothstep(0.02, 0.2, dv) * (1 - smoothstep(0.85, 1, dv));
-        r.visible = live > 0.01 && !calm;
-        r.position.z = 0.002 * (i + 1);
-        const sc = 0.9 + phase * 2.4;
-        r.scale.set(sc, sc, 1);
-        (r.material as THREE.MeshBasicMaterial).opacity = live * Math.sin(phase * Math.PI) * 0.45;
-      });
+      slab.clip(-1, lifting ? neck : 2);
       capSolid.set(t, lifting ? opacity : 0, PHOTO_HEIGHT, formed, backOpacity);
       capSolid.clip(neck, 2);
       // tip about the sphere's own centre, not the bottle's base
@@ -734,28 +660,6 @@ function Rig() {
           </group>
         </group>
         <primitive object={slab.group} visible={false} />
-        {/* Intense: the paint pool, drawn before the bottle so the bottle stands in it */}
-        <group ref={poolRoot} position-y={POOL_Y}>
-          <group rotation-x={-1.22}>
-            <mesh ref={pool} renderOrder={1} visible={false}>
-              <planeGeometry args={[1, 1]} />
-              <meshBasicMaterial map={paint.pool} transparent depthWrite={false} toneMapped={false} opacity={0} />
-            </mesh>
-            {[0, 1, 2].map((i) => (
-              <mesh
-                key={i}
-                ref={(el) => {
-                  ripples.current[i] = el;
-                }}
-                renderOrder={1}
-                visible={false}
-              >
-                <planeGeometry args={[1, 1]} />
-                <meshBasicMaterial map={paint.ring} transparent depthWrite={false} toneMapped={false} opacity={0} />
-              </mesh>
-            ))}
-          </group>
-        </group>
         {[0, 1].map((i) => (
           <mesh
             key={i}

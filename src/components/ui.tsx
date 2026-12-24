@@ -204,3 +204,19 @@ export function TurnControls() {
     </>
   );
 }
+
+/* ------------------------------------------------------------ 2.0 trio */
+
+/** Cosmic 2.0: three bottles float around the pen spray; a tap sets the bottles spinning, the pen stays still. */
+export function TrioSpin() {
+  const spin = useCallback(() => {
+    story.trioSpin = performance.now() / 1000;
+  }, []);
+  return (
+    <button type="button" className="trio-hit" onClick={spin} data-fade="-0.12,0.04,0.5,0.62">
+      <span className="trio-hit__hint">
+        <span aria-hidden>↻ </span>Tap to spin the bottles
+      </span>
+    </button>
+  );
+}

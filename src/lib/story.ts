@@ -28,6 +28,8 @@ export interface StoryState {
   notesStage: number;
   /** extra rotation from drag / rotate buttons, radians */
   spin: number;
+  /** when the 2.0 trio was last tapped (performance.now() seconds; 0 = never) */
+  trioSpin: number;
   reducedMotion: boolean;
   mobile: boolean;
 }
@@ -39,6 +41,7 @@ export const story: StoryState = {
   notesVariant: 0,
   notesStage: 0,
   spin: 0,
+  trioSpin: 0,
   reducedMotion: false,
   mobile: false,
 };

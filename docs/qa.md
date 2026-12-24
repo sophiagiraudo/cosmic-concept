@@ -39,14 +39,34 @@ npm run build && npm run test:e2e     # escribe docs/e2e-results.json
 
 | | LCP (elemento) | CLS | INP (peor interacción) |
 |---|---|---|---|
-| Desktop 1440×900 | 1,12–1,14 s (foto de campaña del hero) | 0,000 | 96–104 ms |
-| Mobile 390×844, CPU 4×, ~1,6 Mbps / 150 ms | 1,33–1,51 s (foto de campaña del hero) | 0,000 | 64–80 ms |
+| Desktop 1440×900 | 0,99–1,24 s (póster del film del hero) | 0,000 | 64–152 ms en la mayoría de las corridas; ver nota |
+| Mobile 390×844, CPU 4×, ~1,6 Mbps / 150 ms | 1,24–1,36 s (póster del film del hero) | 0,000 | 56–88 ms |
 
-Con la foto de campaña en el hero, el LCP pasó a ser la imagen (antes era el título). Sigue debajo del
-objetivo con margen. Medido en 3 corridas seguidas, 16/16 checks en cada una.
+Desde que el hero es un `<video>` (diciembre 2026), el LCP es su póster (`cosmic-hero-poster.webp`,
+23 KB, precargado con prioridad alta).
 
-Objetivo del brief: LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1. **Cumple en laboratorio.** No son datos de
-campo (no hay deploy ni usuarios reales): conviene medir con CrUX / RUM si se publica.
+**Nota sobre el INP de desktop: falla de forma intermitente en el laboratorio.** En Chrome headless
+(composición por software) el check de desktop falla en algunas corridas: un frame de ~350–430 ms
+justo en la tecla Tab del skip link. Biseccionado:
+- Pasa 5/5 si el `<video>` del hero se reemplaza por una `<img>` con su póster.
+- No cambia nada sacando el `src` del film, su máscara, la pausa al salir del hero, las fotos nuevas
+  o todo el 3D nuevo (trío de 2.0, charco).
+
+La causa es el elemento de video compuesto por software. En Chrome real con GPU, la misma secuencia
+(scroll, volver arriba, Tab) mide **40 ms**. El umbral del test no se tocó: el check queda en rojo
+cuando pasa, y conviene confirmarlo con datos de campo (CrUX / RUM) ahora que el sitio está publicado.
+
+Objetivo del brief: LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1. LCP y CLS cumplen siempre en laboratorio;
+el INP cumple en mobile siempre y en desktop salvo la intermitencia de arriba.
+
+### Mejoras de rendimiento de esta pasada (film, fotos y trío)
+
+- Films reencodeados a resolución web: hero 4K → 1080², 7,6 → 4,2 MB; 2.0 → 1600×900, 4,2 MB;
+  Intense 4K → 1600×900, 0,4 MB.
+- Las capas de fondo en opacidad 0 se sacan de la composición (`visibility: hidden`), y las fotos de
+  fondo se piden recién al acercarse a la colección (`data-src`).
+- `Warmup.tsx`: compila con `compileAsync` (en paralelo donde la GPU lo soporta) y arranca a los
+  300 ms de montada la escena, durante la carga, en vez de a los 1,8 s.
 
 ### Problemas encontrados y corregidos en esta pasada
 

@@ -68,6 +68,23 @@ export default function ScrollDirector() {
     const photo = document.querySelector<HTMLElement>(".backdrop__photo");
     const videos = Array.from(document.querySelectorAll<HTMLVideoElement | HTMLImageElement>(".backdrop__video"));
     const lastVideo = videos.map(() => "");
+    // a film with data-start skips its opening (the 2.0 film opens on the same portrait as the hero) and loops from there
+    for (const v of videos) {
+      if (!(v instanceof HTMLVideoElement) || !v.dataset.start) continue;
+      const start = Number(v.dataset.start);
+      v.addEventListener("loadedmetadata", () => {
+        if (v.currentTime < start) v.currentTime = start;
+      });
+      v.addEventListener("ended", () => {
+        v.currentTime = start;
+        v.play().catch(() => {});
+      });
+    }
+    // the opening film waits for the page to load, so its poster is what paints first
+    const film = document.querySelector<HTMLVideoElement>(".backdrop__film");
+    let loaded = document.readyState === "complete";
+    const onLoad = () => (loaded = true);
+    window.addEventListener("load", onLoad, { once: true });
     let lastPhoto = "";
 
     const colour = { cur: null as null | Record<string, number[]>, last: "" };
@@ -126,14 +143,26 @@ export default function ScrollDirector() {
         photo.style.opacity = photoO;
         photo.style.visibility = photoO === "0.000" ? "hidden" : "";
       }
+      if (film) {
+        const play = loaded && media.photo > 0.02 && !story.reducedMotion;
+        if (play && film.paused) {
+          film.preload = "auto";
+          film.play().catch(() => {});
+        } else if (!play && !film.paused) film.pause();
+      }
       videos.forEach((video, i) => {
         const v = media.videos[i] ?? 0;
         const vo = v.toFixed(3);
         if (vo !== lastVideo[i]) {
           lastVideo[i] = vo;
           video.style.opacity = vo;
+          // a layer at zero is taken out of compositing (a full-screen mask or filter still costs a frame)
+          video.style.visibility = vo === "0.000" ? "hidden" : "";
         }
-        if (!(video instanceof HTMLVideoElement)) return;
+        if (!(video instanceof HTMLVideoElement)) {
+          if (p.object > 0.4 && video.dataset.src && !video.src) video.src = video.dataset.src;
+          return;
+        }
         if (p.object > 0.4 && video.preload === "none") video.preload = "auto";
         const shouldPlay = v > 0.02 && !story.reducedMotion;
         if (shouldPlay && video.paused) video.play().catch(() => {});
@@ -169,6 +198,7 @@ export default function ScrollDirector() {
 
     return () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener("load", onLoad);
       if (idle) (window.cancelIdleCallback ?? window.clearTimeout)(idle);
       reduced.removeEventListener("change", syncMedia);
       narrow.removeEventListener("change", syncMedia);

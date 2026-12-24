@@ -1,5 +1,6 @@
 import ScrollDirector from "@/components/ScrollDirector";
-import { NotesPanel, TurnControls, VariantSelector } from "@/components/ui";
+import { preload } from "react-dom";
+import { NotesPanel, TrioSpin, TurnControls, VariantSelector } from "@/components/ui";
 import { fragrances, OFFICIAL_SITE } from "@/data/fragrances";
 import { asset } from "@/lib/asset";
 
@@ -14,6 +15,8 @@ function Still({ name, alt }: { name: string; alt: string }) {
 }
 
 export default function Page() {
+  // the film's poster is the first thing on screen
+  preload(asset("/photos/cosmic-hero-poster.webp"), { as: "image", fetchPriority: "high" });
   return (
     <>
       <a className="skip" href="#collection">
@@ -29,23 +32,30 @@ export default function Page() {
         </a>
       </header>
 
-      {/* official campaign media behind the live scene: the portrait opens the page, the splash film belongs to 2.0 */}
+      {/* official campaign media behind the live scene (© Kylie Cosmetics): the 2.0 film opens the page,
+          then each fragrance has its own still or film in the collection and the notes */}
       <div className="backdrop">
-        <picture className="backdrop__photo">
-          <img
-            src={asset("/photos/kylie-cosmic.webp")}
-            alt="Kylie Jenner holding a Cosmic bottle up to the light (campaign photography © Kylie Cosmetics)"
-            fetchPriority="high"
-            width={1900}
-            height={1065}
+        <div className="backdrop__photo">
+          <video
+            className="backdrop__film"
+            src={asset("/video/cosmic-hero-film.mp4")}
+            poster={asset("/photos/cosmic-hero-poster.webp")}
+            muted
+            loop
+            playsInline
+            preload="none"
+            aria-label="Campaign film: Kylie Jenner holds a Cosmic bottle to the light, then the chrome bottle rises from a splash of water (© Kylie Cosmetics)"
           />
-        </picture>
+        </div>
+        {/* the stills load once the visitor nears the collection (data-src, set by ScrollDirector) */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized WebP */}
+        <img className="backdrop__video backdrop__still backdrop__still--pink" data-src={asset("/photos/cosmic-pink-shadow.webp")} alt="" decoding="async" />
         <video
           className="backdrop__video"
           src={asset("/video/cosmic-2-0-splash.mp4")}
           poster={asset("/photos/cosmic-2-0-campaign.webp")}
+          data-start="3.2"
           muted
-          loop
           playsInline
           preload="none"
           aria-hidden="true"
@@ -62,9 +72,11 @@ export default function Page() {
           aria-hidden="true"
           tabIndex={-1}
         />
-        {/* Intense, notes: the bottle sunk in red paint (official photograph) */}
+        {/* the notes: 2.0 among its ingredients, Intense sunk in red paint (official photographs) */}
         {/* eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized WebP */}
-        <img className="backdrop__video" src={asset("/photos/cosmic-intense-paint.webp")} alt="" loading="lazy" decoding="async" />
+        <img className="backdrop__video backdrop__still" data-src={asset("/photos/cosmic-2-0-scent.webp")} alt="" decoding="async" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized WebP */}
+        <img className="backdrop__video backdrop__still" data-src={asset("/photos/cosmic-intense-paint.webp")} alt="" decoding="async" />
       </div>
 
       <main>
@@ -77,7 +89,7 @@ export default function Page() {
               </h1>
               <p className="hero__legal" data-fade="-1,0,0.6,0.85">
                 Fan-made design concept inspired by COSMIC by Kylie Jenner. Not the official website and not
-                affiliated with, endorsed by or sponsored by Kylie Cosmetics. All trademarks belong to their owners. Campaign photography © Kylie Cosmetics.
+                affiliated with, endorsed by or sponsored by Kylie Cosmetics. All trademarks belong to their owners. Campaign film and photography © Kylie Cosmetics.
               </p>
             </div>
             <p className="cue" data-fade="-1,0,0.04,0.16">
@@ -147,7 +159,7 @@ export default function Page() {
           <h2 id="t-collection" className="sr-only">
             The Cosmic collection
           </h2>
-          {fragrances.map((f) => (
+          {fragrances.map((f, i) => (
             <article key={f.id} id={f.id} data-step className="step" aria-labelledby={`t-${f.id}`}>
               <div className="sticky">
                 <Still name={f.id} alt={`The ${f.name} bottle, surrounded by objects evoking its notes: ${f.bottle.summary} Product photography © Kylie Cosmetics.`} />
@@ -175,6 +187,7 @@ export default function Page() {
                     <span className="sr-only"> (official site, opens in a new tab)</span>
                   </a>
                 </div>
+                {i === 1 && <TrioSpin />}
               </div>
             </article>
           ))}

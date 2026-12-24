@@ -76,8 +76,8 @@ export function computePose(s: StoryState): Pose {
 
   // opening: the bottle forms beside the campaign portrait, then steps to the centre
   const toCentre = smoothstep(0.12, 0.85, p.silhouette);
-  let x = lerp(m ? 1.25 : 2.55, 0, toCentre);
-  let y = lerp(m ? -0.95 : 0.1, 0, toCentre);
+  let x = lerp(m ? 0.78 : 2.55, 0, toCentre);
+  let y = lerp(m ? -0.6 : 0.1, 0, toCentre);
   x = lerp(x, m ? 0 : 0.95, inCollection);
   y = lerp(y, m ? 0.42 : 0, inCollection);
   x = lerp(x, m ? 0 : 1.15, inNotes);
@@ -157,8 +157,9 @@ export function computePose(s: StoryState): Pose {
 }
 
 /**
- * How much of the screen the official campaign media covers (0..1): the portrait in the opening,
- * the 2.0 splash film while 2.0 is on in the collection. The WebGL backdrop thins out by the same amount.
+ * How much of the screen the official campaign media covers (0..1): the 2.0 film opens the page;
+ * in the collection each fragrance has its own still or film; in the notes, 2.0 and Intense show
+ * their "the scent" photographs. The WebGL backdrop thins out by the same amount.
  */
 export function mediaCover(s: StoryState) {
   const p = s.progress;
@@ -166,10 +167,19 @@ export function mediaCover(s: StoryState) {
   const inCollection = smoothstep(0, 0.05, p.collection) * (1 - smoothstep(0, 0.06, p.notes));
   const near = (i: number) => smoothstep(0, 1, Math.max(0, Math.min(1, 1 - Math.abs(s.variant - i) * 2.2)));
   const inNotes = smoothstep(0.02, 0.1, p.notes) * (1 - smoothstep(0.9, 1, p.notes));
-  const intenseNotes = inNotes * (s.notesVariant === 2 ? 1 : 0);
-  // backdrop layers, in DOM order: [2.0 splash film, Intense film, Intense paint still]
-  const videos = [inCollection * near(1) * 0.92, inCollection * near(2) * 0.92, intenseNotes];
+  const notesOf = (i: number) => inNotes * (s.notesVariant === i ? 1 : 0);
+  // Cosmic's still is already there when the collection opens on it
+  const pinkIn = smoothstep(0.88, 1, p.object) * (1 - smoothstep(0, 0.06, p.notes));
+  // backdrop layers, in DOM order: [Cosmic pink still, 2.0 splash film, Intense film, 2.0 scent still, Intense paint still]
+  const videos = [pinkIn * near(0), inCollection * near(1) * 0.92, inCollection * near(2) * 0.92, notesOf(1), notesOf(2)];
   return { photo, videos, video: Math.max(...videos) };
+}
+
+/** The 2.0 trio (three bottles around the pen spray): only while 2.0 rests in the collection. */
+export function trioShow(s: StoryState) {
+  const p = s.progress;
+  const inCollection = smoothstep(0.02, 0.08, p.collection) * (1 - smoothstep(0, 0.05, p.notes));
+  return inCollection * smoothstep(0.62, 0.92, 1 - Math.abs(s.variant - 1));
 }
 
 /** Variant palette for a continuous index, swapping in step with the material. */

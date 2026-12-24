@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { asset } from "@/lib/asset";
 import { story } from "@/lib/story";
+import { trioShow } from "@/lib/pose";
 import { clamp, smoothstep } from "@/lib/timeline";
 import { makePhotoSolid } from "./photoSolid";
 
@@ -138,7 +139,8 @@ export function Ingredients({ follow }: { follow: React.RefObject<THREE.Group | 
     g.scale.copy(f.scale);
 
     const p = story.progress;
-    const inWorld = smoothstep(0.02, 0.1, p.collection) * (1 - smoothstep(0.05, 0.3, p.closing));
+    // 2.0's trio takes the stage in the collection: its ingredients wait for the notes
+    const inWorld = smoothstep(0.02, 0.1, p.collection) * (1 - smoothstep(0.05, 0.3, p.closing)) * (1 - trioShow(story));
     // which fragrance's world: the collection selection, then the notes tab
     const value = p.notes > 0.02 ? story.notesVariant : story.variant;
     const t = state.clock.elapsedTime;

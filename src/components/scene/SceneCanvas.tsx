@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { fragrances } from "@/data/fragrances";
 import { story } from "@/lib/story";
-import { computePose, mediaCover, paletteAt } from "@/lib/pose";
+import { computePose, mediaCover, paletteAt, trioShow } from "@/lib/pose";
 import { clamp, smoothstep } from "@/lib/timeline";
 import { BottleForm, CAP_BASE_Y, createCapGeometry, hollowDirection, TOTAL_HEIGHT } from "./bottleForm";
 import { Ingredients } from "./Ingredients";
@@ -361,6 +361,79 @@ const LEAN = [0, -0.13, 0.11];
 /** the furthest a variant turn goes before the next photograph takes over (never edge-on) */
 const TURN_MAX = 0.62;
 
+/** The 2.0 trio, after the brand's size photograph: three bottles float around the pen spray.
+ *  Offsets from the bottle's spot (centre of each object), world height, resting tilt, spin direction, delay. */
+const TRIO2 = [
+  { x: 0.92, y: 1.42, h: 1.85, tilt: -0.62, dir: 1, delay: 0 },
+  { x: -0.95, y: 0.5, h: 1.6, tilt: 0.36, dir: -1, delay: 0.12 },
+  { x: 0.5, y: -0.25, h: 1.25, tilt: 0.16, dir: 1, delay: 0.24 },
+];
+const PEN = { x: -0.08, y: 1.0, h: 1.2, tilt: -0.05 };
+/** Intense, notes: how deep the bottle sinks into the paint (share of its height), and where the surface sits */
+const DIVE_DEPTH = 0.6;
+const POOL_Y = 0.12;
+
+function useTexture(url: string) {
+  const [tex, setTex] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    let alive = true;
+    new THREE.TextureLoader()
+      .loadAsync(url)
+      .then((t) => {
+        if (!alive) return t.dispose();
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        setTex(t);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return tex;
+}
+
+/** A glossy pool of red paint and its ripple ring, drawn once on canvases. */
+function makePaintTextures() {
+  const pool = document.createElement("canvas");
+  pool.width = pool.height = 256;
+  let g = pool.getContext("2d")!;
+  let grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grd.addColorStop(0, "rgba(120,6,14,1)");
+  grd.addColorStop(0.3, "rgba(168,14,24,1)");
+  grd.addColorStop(0.62, "rgba(196,28,36,0.95)");
+  grd.addColorStop(1, "rgba(196,28,36,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 256);
+  // wet highlights: soft arcs on the far side of the pool
+  g.strokeStyle = "rgba(255,190,190,0.5)";
+  g.lineCap = "round";
+  for (const [r, a0, a1, w] of [[70, 3.6, 5.0, 5], [96, 3.9, 4.7, 3], [48, 4.2, 5.3, 2.5]] as const) {
+    g.lineWidth = w;
+    g.beginPath();
+    g.arc(128, 128, r, a0, a1);
+    g.stroke();
+  }
+  const ring = document.createElement("canvas");
+  ring.width = ring.height = 256;
+  g = ring.getContext("2d")!;
+  grd = g.createRadialGradient(128, 128, 84, 128, 128, 128);
+  grd.addColorStop(0, "rgba(210,40,46,0)");
+  grd.addColorStop(0.45, "rgba(232,70,74,0.95)");
+  grd.addColorStop(0.6, "rgba(255,170,170,0.8)");
+  grd.addColorStop(1, "rgba(210,40,46,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 256);
+  const toTex = (c: HTMLCanvasElement) => {
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { pool: toTex(pool), ring: toTex(ring) };
+}
+
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
 /** turns the scanned body so its diagonal groove faces the camera at rest */
 const SCAN_ROTATION = 0;
 
@@ -395,13 +468,34 @@ function Rig() {
     return c;
   }, [slab]);
   const trioSlabs = useMemo(() => [makePhotoSolid(), makePhotoSolid()], []);
+  // 2.0 trio: three bottles and the pen, each on a pivot at its own centre so it spins in place
+  const penTex = useTexture(asset("/products/cosmic-2-0-pen.webp"));
+  const trio2 = useMemo(() => {
+    const solids = [makePhotoSolid(), makePhotoSolid(), makePhotoSolid(), makePhotoSolid()];
+    const pivots = solids.map((s) => {
+      const pv = new THREE.Group();
+      pv.add(s.group);
+      pv.visible = false;
+      return pv;
+    });
+    return { solids, pivots };
+  }, []);
+  // Intense: the paint the bottle sinks into
+  const paint = useMemo(() => makePaintTextures(), []);
+  const poolRoot = useRef<THREE.Group>(null);
+  const pool = useRef<THREE.Mesh>(null);
+  const ripples = useRef<(THREE.Mesh | null)[]>([]);
+  const dive = useRef(0);
   useEffect(
     () => () => {
       slab.dispose();
       capSolid.dispose();
       trioSlabs.forEach((s) => s.dispose());
+      trio2.solids.forEach((s) => s.dispose());
+      paint.pool.dispose();
+      paint.ring.dispose();
     },
-    [slab, capSolid, trioSlabs],
+    [slab, capSolid, trioSlabs, trio2, paint],
   );
   const sculpt = useRef<THREE.Group>(null);
   const group = useRef<THREE.Group>(null);
@@ -507,13 +601,40 @@ function Rig() {
       const formed = calm ? 1 : smoothstep(0.4, 3.2, time - intro.current);
       // Cosmic is clear glass: its back surface stays faint so the bottle reads as transparent
       const backOpacity = THREE.MathUtils.lerp(0.3, 1, clamp(c.material));
-      const opacity = smoothstep(0.25, 1, photoOn) * dip;
-      slab.set(t, opacity, PHOTO_HEIGHT, Math.min(formed, c.grain), backOpacity);
+      // 2.0 in the collection: the bottle gives way to the trio
+      const trioK = trioShow(story);
+      const opacity = smoothstep(0.25, 1, photoOn) * dip * (1 - smoothstep(0, 0.6, trioK));
+      slab.set(t, opacity, PHOTO_HEIGHT, Math.min(formed, c.grain, 1 - trioK * 0.85), backOpacity);
       slab.group.visible = photoOn > 0.01;
+      // Intense, notes: the bottle slowly sinks into a pool of red paint
+      const diveOn = story.notesVariant === 2 && c.notes > 0.5 ? 1 : 0;
+      dive.current = damp(dive.current, diveOn, calm ? 30 : 0.45, dtc);
+      const dv = dive.current;
+      const sink = easeInOut(clamp(dv)) * DIVE_DEPTH * PHOTO_HEIGHT;
+      slab.group.position.y = -sink;
       // the making: the sphere lifts off and tips away while the body re-forms from grains below it
       const lifting = c.lift > 0.002;
       const neck = slab.neck;
-      slab.clip(-1, lifting ? neck : 2);
+      slab.clip(dv > 0.004 ? (POOL_Y + sink) / PHOTO_HEIGHT : -1, lifting ? neck : 2);
+      const pm = pool.current;
+      if (pm) {
+        const grow = smoothstep(0, 0.25, dv);
+        pm.visible = dv > 0.004;
+        // undo the group's spin so the pool always lies flat towards the camera
+        poolRoot.current?.rotation.set(0, -c.rotY, -c.tiltZ, "ZYX");
+        pm.scale.set(2.6 * (0.35 + 0.65 * grow), 2.6 * (0.35 + 0.65 * grow), 1);
+        (pm.material as THREE.MeshBasicMaterial).opacity = grow;
+      }
+      ripples.current.forEach((r, i) => {
+        if (!r) return;
+        const phase = (time * 0.32 + i / 3) % 1;
+        const live = smoothstep(0.02, 0.2, dv) * (1 - smoothstep(0.85, 1, dv));
+        r.visible = live > 0.01 && !calm;
+        r.position.z = 0.002 * (i + 1);
+        const sc = 0.9 + phase * 2.4;
+        r.scale.set(sc, sc, 1);
+        (r.material as THREE.MeshBasicMaterial).opacity = live * Math.sin(phase * Math.PI) * 0.45;
+      });
       capSolid.set(t, lifting ? opacity : 0, PHOTO_HEIGHT, formed, backOpacity);
       capSolid.clip(neck, 2);
       // tip about the sphere's own centre, not the bottle's base
@@ -573,6 +694,34 @@ function Rig() {
       });
       t.scale.setScalar(c.scale * (0.92 + 0.08 * c.trio));
     });
+
+    // the 2.0 trio: bottles materialise around the pen; a tap spins the bottles, the pen stays still
+    const k2 = photos ? trioShow(story) : 0;
+    const now = performance.now() / 1000;
+    const spread = story.mobile ? 0.7 : 1;
+    const size = c.scale * (story.mobile ? 0.98 : 1);
+    trio2.pivots.forEach((pv, i) => {
+      const solid = trio2.solids[i];
+      const isPen = i === 3;
+      const L2 = isPen ? PEN : TRIO2[i];
+      const tex = isPen ? penTex : photos?.[1];
+      pv.visible = k2 > 0.01 && !!tex;
+      if (!pv.visible || !tex) return;
+      const h = L2.h * size;
+      const time = state.clock.elapsedTime;
+      const bob = calm || isPen ? 0 : Math.sin(time * 0.8 + i * 1.7) * 0.04;
+      pv.position.set(c.x + L2.x * spread * c.scale, c.y + L2.y * spread * c.scale + bob - 0.25 * (1 - k2), 0.1 * i);
+      let turn = 0;
+      let sway = 0;
+      if (!isPen) {
+        const d = TRIO2[i];
+        if (story.trioSpin > 0) turn = d.dir * Math.PI * 2 * easeInOut(clamp((now - story.trioSpin - d.delay) / (calm ? 0.01 : 1.6)));
+        sway = calm ? 0 : Math.sin(time * 0.5 + i * 2.1) * 0.28;
+      }
+      pv.rotation.set(0, sway, L2.tilt + turn);
+      solid.group.position.y = -h / 2;
+      solid.set(tex, smoothstep(0, 0.4, k2), h, smoothstep(0.05, 1, k2));
+    });
   });
 
   return (
@@ -585,6 +734,28 @@ function Rig() {
           </group>
         </group>
         <primitive object={slab.group} visible={false} />
+        {/* Intense: the paint pool, drawn before the bottle so the bottle stands in it */}
+        <group ref={poolRoot} position-y={POOL_Y}>
+          <group rotation-x={-1.22}>
+            <mesh ref={pool} renderOrder={1} visible={false}>
+              <planeGeometry args={[1, 1]} />
+              <meshBasicMaterial map={paint.pool} transparent depthWrite={false} toneMapped={false} opacity={0} />
+            </mesh>
+            {[0, 1, 2].map((i) => (
+              <mesh
+                key={i}
+                ref={(el) => {
+                  ripples.current[i] = el;
+                }}
+                renderOrder={1}
+                visible={false}
+              >
+                <planeGeometry args={[1, 1]} />
+                <meshBasicMaterial map={paint.ring} transparent depthWrite={false} toneMapped={false} opacity={0} />
+              </mesh>
+            ))}
+          </group>
+        </group>
         {[0, 1].map((i) => (
           <mesh
             key={i}
@@ -609,6 +780,9 @@ function Rig() {
           <Cap material={m.cap} />
           <primitive object={trioSlabs[i].group} />
         </group>
+      ))}
+      {trio2.pivots.map((pv, i) => (
+        <primitive key={`trio2-${i}`} object={pv} />
       ))}
       <Ingredients follow={group} />
       <Warmup />

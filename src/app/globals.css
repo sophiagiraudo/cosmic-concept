@@ -122,23 +122,12 @@ a {
   width: 100%;
   height: 100%;
 }
-.backdrop__photo img {
+.backdrop__film {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 38%;
+  object-position: 50% 40%;
   display: block;
-  transform-origin: 52% 40%;
-  animation: portrait-drift 22s var(--ease) infinite alternate;
-}
-/* a slow band of light passing over the portrait: the photo itself is never edited */
-.backdrop__photo::after {
-  content: "";
-  position: absolute;
-  inset: -20% -40%;
-  background: linear-gradient(105deg, transparent 38%, rgb(255 246 240 / 0.38) 48%, rgb(255 230 225 / 0.12) 54%, transparent 64%);
-  mix-blend-mode: soft-light;
-  animation: light-sweep 9s ease-in-out infinite;
 }
 .backdrop__video {
   object-fit: cover;
@@ -146,31 +135,32 @@ a {
   /* dimmed so the copy beside it stays legible */
   filter: brightness(0.6) saturate(0.9);
 }
-@keyframes portrait-drift {
-  from { transform: scale(1.02) translate3d(0, 0, 0); }
-  to { transform: scale(1.09) translate3d(-1.2%, -0.8%, 0); }
+/* the stills are photographs to be seen, only lightly dimmed */
+.backdrop__still {
+  filter: brightness(0.82);
 }
-@keyframes light-sweep {
-  0%, 15% { transform: translateX(-55%); }
-  70%, 100% { transform: translateX(55%); }
-}
-.reduced-motion .backdrop__photo img,
-.reduced-motion .backdrop__photo::after {
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .backdrop__photo img,
-  .backdrop__photo::after {
-    animation: none;
-  }
-}
-/* wide screens: the portrait sits right of the title, its left edge dissolving into the page */
-.backdrop .backdrop__photo {
+/* Cosmic's pink still sits right behind the live bottle, so the photo's long shadow reads as the bottle's own */
+.backdrop .backdrop__still--pink {
+  filter: none;
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  height: 100vh;
   width: auto;
-  height: auto;
-  left: 12%;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%);
-  mask-image: linear-gradient(90deg, transparent, #000 16%);
+  aspect-ratio: 1400 / 1658;
+  translate: -50% -50%;
+  object-fit: contain;
+  /* the photo's own pink melts into the page's pink */
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
+  mask-image: radial-gradient(closest-side, #000 72%, transparent);
+}
+/* wide screens: the square film sits right of the title, its left edge dissolving into the page */
+.backdrop .backdrop__photo {
+  left: auto;
+  right: 0;
+  width: min(100vh, 62vw);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%);
+  mask-image: linear-gradient(90deg, transparent, #000 22%);
 }
 /* a soft daylight veil under the opening copy, so the small print stays legible over the portrait */
 .scene--silhouette .hero::before {
@@ -188,12 +178,15 @@ a {
   /* phones: the portrait holds the top of the screen and fades out above the copy */
   .backdrop .backdrop__photo {
     left: 0;
-    bottom: 42%;
+    width: 100%;
+    height: auto;
+    bottom: 40%;
     -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent);
     mask-image: linear-gradient(180deg, #000 80%, transparent);
   }
-  .backdrop__photo img {
-    object-position: 56% 50%;
+  .backdrop .backdrop__still--pink {
+    top: 43%;
+    height: 44vh;
   }
 }
 .hero__credit {
@@ -1045,5 +1038,52 @@ body::after {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------ 2.0 trio */
+/* the tap target covers the trio, right of the copy; the canvas itself never takes pointer input */
+.trio-hit {
+  position: absolute;
+  z-index: 3;
+  top: 8svh;
+  bottom: 8svh;
+  left: 48vw;
+  right: 2vw;
+  border: 0;
+  border-radius: 2rem;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+.trio-hit__hint {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  font-size: var(--t-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  /* a flat tint, not a backdrop blur: a blur layer over the live canvas costs a frame each time */
+  background: color-mix(in srgb, var(--bgA) 78%, transparent);
+}
+.trio-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -6px;
+}
+@media (max-width: 760px) {
+  .trio-hit {
+    top: 12svh;
+    bottom: 50svh;
+    left: 6vw;
+    right: 6vw;
+  }
+  .trio-hit__hint {
+    top: 0;
+    bottom: auto;
   }
 }

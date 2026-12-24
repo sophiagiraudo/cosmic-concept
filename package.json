@@ -1,0 +1,39 @@
+{
+  "name": "cosmic-concept",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Unofficial concept experience for COSMIC by Kylie Jenner — SENVAIS portfolio study.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "node scripts/start.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node scripts/e2e.mjs",
+    "posters": "node scripts/posters.mjs",
+    "cutouts": "node scripts/cutouts.mjs",
+    "swatches": "node scripts/swatches.mjs"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "meshoptimizer": "^1.3.0",
+    "playwright": "^1.66.1",
+    "sharp": "^0.35.6",
+    "typescript": "5.9",
+    "vitest": "^5.1.2"
+  }
+}

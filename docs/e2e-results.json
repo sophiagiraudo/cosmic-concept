@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-24T12:12:56.510Z",
+  "date": "2026-12-24T13:02:54.926Z",
   "results": [
     {
       "name": "exact footer disclaimer",
@@ -47,7 +47,7 @@
       "ok": true
     },
     {
-      "name": "desktop vitals (lab): LCP 1540 ms (IMG. kylie-cosmic.webp), CLS 0.000, INP 120 ms — slowest: keydown on Cosmic Intense (input delay 0 ms, processing 2 ms)",
+      "name": "desktop vitals (lab): LCP 1180 ms (IMG. kylie-cosmic.webp), CLS 0.000, INP 72 ms — slowest: pointerdown on Cosmic Intense (input delay 1 ms, processing 0 ms)",
       "ok": true
     },
     {
@@ -55,7 +55,7 @@
       "ok": true
     },
     {
-      "name": "mobile vitals (lab, 4× CPU, slow 4G-ish): LCP 1700 ms (IMG. kylie-cosmic.webp), CLS 0.000, INP 96 ms",
+      "name": "mobile vitals (lab, 4× CPU, slow 4G-ish): LCP 1504 ms (IMG. kylie-cosmic.webp), CLS 0.000, INP 64 ms",
       "ok": true
     },
     {

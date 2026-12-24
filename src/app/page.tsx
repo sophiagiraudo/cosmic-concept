@@ -1,5 +1,5 @@
 import ScrollDirector from "@/components/ScrollDirector";
-import { Chapter, NotesPanel, Swatch, TurnControls, VariantSelector } from "@/components/ui";
+import { NotesPanel, TurnControls, VariantSelector } from "@/components/ui";
 import { fragrances, OFFICIAL_SITE } from "@/data/fragrances";
 import { asset } from "@/lib/asset";
 
@@ -24,7 +24,6 @@ export default function Page() {
         <a className="masthead__mark" href="#silhouette" aria-label="Back to the top">
           cosmic<span className="masthead__sub">concept study</span>
         </a>
-        <Chapter />
         <a className="masthead__tag" href="#about">
           Unofficial concept
         </a>
@@ -52,6 +51,20 @@ export default function Page() {
           aria-hidden="true"
           tabIndex={-1}
         />
+        <video
+          className="backdrop__video"
+          src={asset("/video/cosmic-intense.mp4")}
+          poster={asset("/photos/cosmic-intense-paint.webp")}
+          muted
+          loop
+          playsInline
+          preload="none"
+          aria-hidden="true"
+          tabIndex={-1}
+        />
+        {/* Intense, notes: the bottle sunk in red paint (official photograph) */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized WebP */}
+        <img className="backdrop__video" src={asset("/photos/cosmic-intense-paint.webp")} alt="" loading="lazy" decoding="async" />
       </div>
 
       <main>
@@ -59,21 +72,12 @@ export default function Page() {
         <section id="silhouette" data-scene className="scene scene--silhouette" aria-labelledby="t-hero">
           <div className="sticky">
             <div className="hero">
-              <p className="kicker" data-fade="-1,0,0.5,0.75">
-                An unofficial concept study of a fragrance bottle
-              </p>
               <h1 id="t-hero" className="display display--hero" data-fade="-1,0,0.6,0.85">
                 cosmic
               </h1>
-              <p className="lede" data-fade="0.5,0.66,0.82,0.96">
-                Before you see the object, you see its light.
-              </p>
-              <p className="hero__credit" data-fade="-1,0,0.6,0.85">
-                Campaign photography © Kylie Cosmetics
-              </p>
               <p className="hero__legal" data-fade="-1,0,0.6,0.85">
                 Fan-made design concept inspired by COSMIC by Kylie Jenner. Not the official website and not
-                affiliated with, endorsed by or sponsored by Kylie Cosmetics. All trademarks belong to their owners.
+                affiliated with, endorsed by or sponsored by Kylie Cosmetics. All trademarks belong to their owners. Campaign photography © Kylie Cosmetics.
               </p>
             </div>
             <p className="cue" data-fade="-1,0,0.04,0.16">
@@ -85,27 +89,26 @@ export default function Page() {
         {/* 02 — matter */}
         <section id="form" data-scene className="scene scene--form" aria-labelledby="t-form">
           <div className="sticky">
-            <Still name="form" alt="A clay vase held between two soft, anonymous forms" />
+            <Still name="form" alt="The Cosmic bottle taking shape from fine grains of pink glass" />
             <div className="copy copy--left">
               <p className="kicker" data-fade="0,0.06,0.9,0.98">
-                02 — Matter
+                The making
               </p>
               <h2 id="t-form" className="display display--md" data-fade="0.02,0.1,0.3,0.38">
-                Before glass, there is pressure.
+                Before glass, there is a gesture.
               </h2>
               <p className="statement" data-fade="0.34,0.42,0.6,0.68">
-                Two forms lean in. The material remembers where they met.
+                The sphere lifts away. Grain by grain, the body finds its curves.
               </p>
               <p className="statement" data-fade="0.66,0.74,1,1.1">
-                When they let go, what is left is a shape made to be held.
+                It closes again: a shape made to fit the palm of a hand.
               </p>
             </div>
             <aside className="footnote" aria-label="About this scene" data-fade="0.04,0.12,0.92,1">
               <p>
                 <strong>An interpretation, not a reconstruction.</strong> Kylie Cosmetics describes the bottle as a
-                sculpture &ldquo;from another world&rdquo;, made to fit the palm of a hand. A widely shared clip shows Kylie
-                and Kendall Jenner hugging a clay vessel at a ceramics studio. The potter has said that piece was a gift for
-                Kris Jenner, and no brand source links it to the bottle. Here, the embrace is a metaphor.
+                sculpture &ldquo;from another world&rdquo;, made to fit the palm of a hand. How it comes together here is
+                imagined, not the real manufacturing process.
               </p>
             </aside>
           </div>
@@ -124,7 +127,7 @@ export default function Page() {
             </div>
             <div className="callout callout--hollow" data-fade="0.4,0.46,0.64,0.72">
               <h3 className="callout__title">Pressed, not cut</h3>
-              <p>Soft hollows break the outline, the way a hand leaves its mark in clay.</p>
+              <p>Soft hollows break the outline, the way a hand leaves its mark.</p>
             </div>
             <div className="callout callout--palm" data-fade="0.76,0.84,1.2,1.3">
               <h3 className="callout__title">Made for the palm</h3>
@@ -134,7 +137,7 @@ export default function Page() {
             </div>
             <TurnControls />
             <p className="model-note" data-fade="0.02,0.1,0.95,1">
-              Product photography © Kylie Cosmetics. The sculpting sequence before it is a 3D study made for this concept.
+              Product photography © Kylie Cosmetics, given depth for this concept.
             </p>
           </div>
         </section>
@@ -150,7 +153,7 @@ export default function Page() {
                 <Still name={f.id} alt={`The ${f.name} bottle, surrounded by objects evoking its notes: ${f.bottle.summary} Product photography © Kylie Cosmetics.`} />
                 <div className="variant" data-fade="-0.3,-0.06,0.55,0.66">
                   <p className="kicker">
-                    {String(f.order).padStart(2, "0")} <span aria-hidden>—</span> {f.position}
+                    {f.position}
                   </p>
                   <h3 id={`t-${f.id}`} className="display display--variant">
                     {f.name}
@@ -172,10 +175,6 @@ export default function Page() {
                     <span className="sr-only"> (official site, opens in a new tab)</span>
                   </a>
                 </div>
-                <p className="variant__index" aria-hidden data-fade="-0.3,-0.06,0.55,0.66">
-                  <Swatch id={f.id} />
-                  {String(f.order).padStart(2, "0")}
-                </p>
               </div>
             </article>
           ))}
@@ -185,7 +184,7 @@ export default function Page() {
         <section id="notes" data-scene className="scene scene--notes" aria-labelledby="t-notes">
           <div className="sticky">
             <div className="copy copy--notes">
-              <p className="kicker">05 — The olfactory universe</p>
+              <p className="kicker">The olfactory universe</p>
               <h2 id="t-notes" className="display display--md">
                 How each one unfolds
               </h2>
@@ -228,9 +227,9 @@ export default function Page() {
               press, checked in December 2026.
             </p>
             <p>
-              The bottle on screen is an original 3D interpretation modelled for this study from public reference. It is
-              not an official model, and sizes and details are approximate. The clay, the two forms and the light are
-              visual metaphors.
+              The bottles and ingredients on screen are official Kylie Cosmetics photographs, cut out and given depth for
+              this study; the campaign photograph and films are also © Kylie Cosmetics. None of it is an official 3D
+              model, and the way the bottle assembles is a visual metaphor.
             </p>
           </div>
         </section>

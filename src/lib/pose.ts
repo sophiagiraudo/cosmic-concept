@@ -28,8 +28,12 @@ export interface Pose {
   /** notes particles visibility */
   notes: number;
   notesStage: number;
-  /** 0 = sculpted 3D form, 1 = the real product photograph takes over (from the object scene on) */
+  /** 0 = sculpted 3D form, 1 = the real product photograph (used throughout once it has loaded) */
   photo: number;
+  /** the making: how far the sphere cap has lifted off the body (0..1) */
+  lift: number;
+  /** the making: how whole the body is (1) or scattered into grains (towards 0) */
+  grain: number;
 }
 
 const TAU = Math.PI * 2;
@@ -81,7 +85,7 @@ export function computePose(s: StoryState): Pose {
   x = lerp(x, 0, inClosing);
   y = lerp(y, m ? 0.25 : -0.1, inClosing);
 
-  let scale = lerp(m ? 0.45 : 0.8, 1, toCentre);
+  let scale = lerp(m ? 0.5 : 1.05, 1, toCentre);
   scale = lerp(scale, m ? 0.78 : 1, inCollection);
   scale = lerp(scale, m ? 0.62 : 0.86, inNotes);
   scale = lerp(scale, m ? 0.62 : 0.82, inClosing);
@@ -146,8 +150,9 @@ export function computePose(s: StoryState): Pose {
     trio: smoothstep(0.05, 0.55, p.closing),
     notes: smoothstep(0.02, 0.14, p.notes) * (1 - smoothstep(0.92, 1, p.notes)),
     notesStage: s.notesStage,
-    // the real bottle opens the page, the sculpted study takes over for "matter", the photo returns for the object
-    photo: Math.max(1 - smoothstep(0, 0.1, p.form), smoothstep(0.03, 0.16, p.object)),
+    photo: 1,
+    lift: smoothstep(0.06, 0.3, p.form) * (1 - smoothstep(0.72, 0.92, p.form)),
+    grain: 1 - 0.65 * smoothstep(0.28, 0.42, p.form) * (1 - smoothstep(0.5, 0.7, p.form)),
   };
 }
 
@@ -158,9 +163,13 @@ export function computePose(s: StoryState): Pose {
 export function mediaCover(s: StoryState) {
   const p = s.progress;
   const photo = 1 - smoothstep(0.42, 0.95, p.silhouette);
-  const near2 = Math.max(0, Math.min(1, 1 - Math.abs(s.variant - 1) * 2.2));
-  const video = smoothstep(0, 0.05, p.collection) * (1 - smoothstep(0, 0.06, p.notes)) * smoothstep(0, 1, near2) * 0.92;
-  return { photo, video };
+  const inCollection = smoothstep(0, 0.05, p.collection) * (1 - smoothstep(0, 0.06, p.notes));
+  const near = (i: number) => smoothstep(0, 1, Math.max(0, Math.min(1, 1 - Math.abs(s.variant - i) * 2.2)));
+  const inNotes = smoothstep(0.02, 0.1, p.notes) * (1 - smoothstep(0.9, 1, p.notes));
+  const intenseNotes = inNotes * (s.notesVariant === 2 ? 1 : 0);
+  // backdrop layers, in DOM order: [2.0 splash film, Intense film, Intense paint still]
+  const videos = [inCollection * near(1) * 0.92, inCollection * near(2) * 0.92, intenseNotes];
+  return { photo, videos, video: Math.max(...videos) };
 }
 
 /** Variant palette for a continuous index, swapping in step with the material. */

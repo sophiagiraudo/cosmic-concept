@@ -19,7 +19,7 @@ const HALF_DEPTH = 0.2;
 /** how far in from the rim the surface keeps curving, as a fraction of the width */
 const ROUND = 0.3;
 
-const geoCache = new WeakMap<THREE.Texture, { geo: THREE.BufferGeometry; aspect: number }>();
+const geoCache = new WeakMap<THREE.Texture, { geo: THREE.BufferGeometry; aspect: number; neck: number }>();
 
 function buildGeometry(tex: THREE.Texture) {
   const hit = geoCache.get(tex);
@@ -120,30 +120,46 @@ function buildGeometry(tex: THREE.Texture) {
   geo.addGroup(0, back.length, 0);
   geo.addGroup(back.length, front.length, 1);
   geo.computeVertexNormals();
-  const entry = { geo, aspect };
+  // the neck: the narrowest row between the shoulders and the cap (v measured from the base)
+  let neck = 0.7;
+  let narrow = Infinity;
+  for (let y = Math.round(gh * 0.15); y < Math.round(gh * 0.5); y++) {
+    let w = 0;
+    for (let x = 0; x < W; x++) w += inside[y * W + x];
+    if (w > 2 && w < narrow) {
+      narrow = w;
+      neck = 1 - y / gh;
+    }
+  }
+  const entry = { geo, aspect, neck };
   geoCache.set(tex, entry);
   return entry;
 }
 
 /** soft shading from the surface normal + the grain dissolve, injected into a basic material */
-function patch(mat: THREE.MeshBasicMaterial, uniforms: { uForm: { value: number }; uShade: { value: number } }, cut: number) {
+type Uniforms = { uForm: { value: number }; uShade: { value: number }; uClip: { value: THREE.Vector2 } };
+
+function patch(mat: THREE.MeshBasicMaterial, uniforms: Uniforms, cut: number) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uForm = uniforms.uForm;
     shader.uniforms.uShade = uniforms.uShade;
+    shader.uniforms.uClip = uniforms.uClip;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vN;\nvarying vec2 vGrain;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vN;\nvarying vec2 vGrain;\nvarying float vV;")
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvN = normalize(normalMatrix * normal);\nvGrain = uv * vec2(90.0, 140.0);",
+        "#include <begin_vertex>\nvN = normalize(normalMatrix * normal);\nvGrain = uv * vec2(90.0, 140.0);\nvV = uv.y;",
       );
     shader.fragmentShader = shader.fragmentShader
       // cut on the photo's own alpha (not the fade opacity), so fades stay smooth
-      .replace("#include <map_fragment>", `#include <map_fragment>\nif (sampledDiffuseColor.a < ${cut.toFixed(2)}) discard;`)
+      .replace("#include <map_fragment>", `#include <map_fragment>\nif (sampledDiffuseColor.a < ${cut.toFixed(2)} || vV < uClip.x || vV > uClip.y) discard;`)
       .replace(
         "#include <common>",
         `#include <common>
 varying vec3 vN;
 varying vec2 vGrain;
+varying float vV;
+uniform vec2 uClip;
 uniform float uForm;
 uniform float uShade;
 float grainHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -155,7 +171,7 @@ float grainNoise(vec2 p){
       .replace(
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
-float n = grainNoise(vGrain * 0.18) * 0.6 + grainHash(floor(vGrain)) * 0.4;
+float n = grainNoise(vGrain * 0.16) * 0.55 + grainNoise(vGrain * 1.1 + 7.0) * 0.45;
 float edge = uForm * 1.15 - 0.08;
 if (n > edge) discard;
 float glow = 1.0 - smoothstep(0.0, 0.08, edge - n);
@@ -169,7 +185,7 @@ gl_FragColor.rgb += pow(1.0 - facing, 3.0) * 0.12 * uShade;`,
 }
 
 export function makePhotoSolid() {
-  const uniforms = { uForm: { value: 1 }, uShade: { value: 1 } };
+  const uniforms: Uniforms = { uForm: { value: 1 }, uShade: { value: 1 }, uClip: { value: new THREE.Vector2(-1, 2) } };
   const back = new THREE.MeshBasicMaterial({
     transparent: true,
     toneMapped: false,
@@ -208,6 +224,14 @@ export function makePhotoSolid() {
       back.opacity = opacity * backOpacity;
       uniforms.uForm.value = form;
       mesh.visible = opacity > 0.002 && form > 0.001;
+    },
+    /** draw only the band lo..hi of the photo's height (0 = base, 1 = top) */
+    clip(lo: number, hi: number) {
+      uniforms.uClip.value.set(lo, hi);
+    },
+    /** where the neck sits on the current photo (0..1 from the base) */
+    get neck() {
+      return map ? buildGeometry(map).neck : 0.7;
     },
     dispose() {
       front.dispose();

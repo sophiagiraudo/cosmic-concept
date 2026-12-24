@@ -66,9 +66,9 @@ export default function ScrollDirector() {
     });
 
     const photo = document.querySelector<HTMLElement>(".backdrop__photo");
-    const video = document.querySelector<HTMLVideoElement>(".backdrop__video");
+    const videos = Array.from(document.querySelectorAll<HTMLVideoElement | HTMLImageElement>(".backdrop__video"));
+    const lastVideo = videos.map(() => "");
     let lastPhoto = "";
-    let lastVideo = "";
 
     const colour = { cur: null as null | Record<string, number[]>, last: "" };
     let raf = 0;
@@ -126,18 +126,19 @@ export default function ScrollDirector() {
         photo.style.opacity = photoO;
         photo.style.visibility = photoO === "0.000" ? "hidden" : "";
       }
-      if (video) {
-        const v = media.video;
+      videos.forEach((video, i) => {
+        const v = media.videos[i] ?? 0;
         const vo = v.toFixed(3);
-        if (vo !== lastVideo) {
-          lastVideo = vo;
+        if (vo !== lastVideo[i]) {
+          lastVideo[i] = vo;
           video.style.opacity = vo;
         }
+        if (!(video instanceof HTMLVideoElement)) return;
         if (p.object > 0.4 && video.preload === "none") video.preload = "auto";
         const shouldPlay = v > 0.02 && !story.reducedMotion;
         if (shouldPlay && video.paused) video.play().catch(() => {});
         else if (!shouldPlay && !video.paused) video.pause();
-      }
+      });
 
       // backdrop colours (also used by the DOM fallback)
       const pal = paletteAt(story);

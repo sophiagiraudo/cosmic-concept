@@ -388,13 +388,20 @@ function Rig() {
   }, [form]);
   const photos = usePhotos();
   const slab = useMemo(() => makePhotoSolid(), []);
+  // the sphere cap, drawn from the same photo, so it can lift off during "the making"
+  const capSolid = useMemo(() => {
+    const c = makePhotoSolid();
+    slab.group.add(c.group);
+    return c;
+  }, [slab]);
   const trioSlabs = useMemo(() => [makePhotoSolid(), makePhotoSolid()], []);
   useEffect(
     () => () => {
       slab.dispose();
+      capSolid.dispose();
       trioSlabs.forEach((s) => s.dispose());
     },
-    [slab, trioSlabs],
+    [slab, capSolid, trioSlabs],
   );
   const sculpt = useRef<THREE.Group>(null);
   const group = useRef<THREE.Group>(null);
@@ -460,7 +467,7 @@ function Rig() {
     const L = calm ? 30 : 4.2;
     const dtc = Math.min(dt, 1 / 20);
 
-    for (const k of ["rotY", "tiltZ", "x", "y", "scale", "camX", "camY", "camZ", "lookY", "env", "material", "trio", "notes", "notesStage", "photo"] as const) {
+    for (const k of ["rotY", "tiltZ", "x", "y", "scale", "camX", "camY", "camZ", "lookY", "env", "material", "trio", "notes", "notesStage", "photo", "lift", "grain"] as const) {
       c[k] = damp(c[k], target[k], L, dtc);
     }
     for (const k of ["morph", "press", "clay", "bodies", "capLift"] as const) {
@@ -500,8 +507,20 @@ function Rig() {
       const formed = calm ? 1 : smoothstep(0.4, 3.2, time - intro.current);
       // Cosmic is clear glass: its back surface stays faint so the bottle reads as transparent
       const backOpacity = THREE.MathUtils.lerp(0.3, 1, clamp(c.material));
-      slab.set(t, smoothstep(0.25, 1, photoOn) * dip, PHOTO_HEIGHT, formed, backOpacity);
+      const opacity = smoothstep(0.25, 1, photoOn) * dip;
+      slab.set(t, opacity, PHOTO_HEIGHT, Math.min(formed, c.grain), backOpacity);
       slab.group.visible = photoOn > 0.01;
+      // the making: the sphere lifts off and tips away while the body re-forms from grains below it
+      const lifting = c.lift > 0.002;
+      const neck = slab.neck;
+      slab.clip(-1, lifting ? neck : 2);
+      capSolid.set(t, lifting ? opacity : 0, PHOTO_HEIGHT, formed, backOpacity);
+      capSolid.clip(neck, 2);
+      // tip about the sphere's own centre, not the bottle's base
+      const tip = -c.lift * 0.55;
+      const py = ((neck + 1) / 2) * PHOTO_HEIGHT;
+      capSolid.group.rotation.set(0, 0, tip);
+      capSolid.group.position.set(c.lift * 0.3 + py * Math.sin(tip), c.lift * 0.5 + py * (1 - Math.cos(tip)), c.lift * 0.2);
       // counter the group spin so the label faces the camera, then lean and swing in its own frame
       slab.group.rotation.set(0, -c.rotY + swing + idle, lean - c.tiltZ * 0.5, "YXZ");
     }
@@ -534,7 +553,7 @@ function Rig() {
       mesh.lookAt(0, 0.72, 0);
       mesh.rotateX(-0.22);
       mesh.scale.set(0.82, 1.45, 0.72);
-      mesh.visible = b > 0.01;
+      mesh.visible = b > 0.01 && !photos;
       mats.flesh.opacity = smoothstep(0, 0.35, b);
     });
 

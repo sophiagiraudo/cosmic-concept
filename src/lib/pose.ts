@@ -70,8 +70,10 @@ export function computePose(s: StoryState): Pose {
   const inNotes = smoothstep(0, 0.1, p.notes);
   const inClosing = smoothstep(0, 0.25, p.closing);
 
-  let x = 0;
-  let y = 0;
+  // opening: the bottle forms beside the campaign portrait, then steps to the centre
+  const toCentre = smoothstep(0.12, 0.85, p.silhouette);
+  let x = lerp(m ? 1.25 : 2.55, 0, toCentre);
+  let y = lerp(m ? -0.95 : 0.1, 0, toCentre);
   x = lerp(x, m ? 0 : 0.95, inCollection);
   y = lerp(y, m ? 0.42 : 0, inCollection);
   x = lerp(x, m ? 0 : 1.15, inNotes);
@@ -79,7 +81,7 @@ export function computePose(s: StoryState): Pose {
   x = lerp(x, 0, inClosing);
   y = lerp(y, m ? 0.25 : -0.1, inClosing);
 
-  let scale = 1;
+  let scale = lerp(m ? 0.45 : 0.8, 1, toCentre);
   scale = lerp(scale, m ? 0.78 : 1, inCollection);
   scale = lerp(scale, m ? 0.62 : 0.86, inNotes);
   scale = lerp(scale, m ? 0.62 : 0.82, inClosing);
@@ -130,7 +132,7 @@ export function computePose(s: StoryState): Pose {
 
   return {
     rotY,
-    tiltZ: lerp(0.04, 0, inCollection) + (m ? 0 : 0.03 * inNotes),
+    tiltZ: lerp(lerp(-0.1, 0.04, toCentre), 0, inCollection) + (m ? 0 : 0.03 * inNotes),
     x,
     y,
     scale,
@@ -144,8 +146,21 @@ export function computePose(s: StoryState): Pose {
     trio: smoothstep(0.05, 0.55, p.closing),
     notes: smoothstep(0.02, 0.14, p.notes) * (1 - smoothstep(0.92, 1, p.notes)),
     notesStage: s.notesStage,
-    photo: smoothstep(0.03, 0.16, p.object),
+    // the real bottle opens the page, the sculpted study takes over for "matter", the photo returns for the object
+    photo: Math.max(1 - smoothstep(0, 0.1, p.form), smoothstep(0.03, 0.16, p.object)),
   };
+}
+
+/**
+ * How much of the screen the official campaign media covers (0..1): the portrait in the opening,
+ * the 2.0 splash film while 2.0 is on in the collection. The WebGL backdrop thins out by the same amount.
+ */
+export function mediaCover(s: StoryState) {
+  const p = s.progress;
+  const photo = 1 - smoothstep(0.42, 0.95, p.silhouette);
+  const near2 = Math.max(0, Math.min(1, 1 - Math.abs(s.variant - 1) * 2.2));
+  const video = smoothstep(0, 0.05, p.collection) * (1 - smoothstep(0, 0.06, p.notes)) * smoothstep(0, 1, near2) * 0.92;
+  return { photo, video };
 }
 
 /** Variant palette for a continuous index, swapping in step with the material. */

@@ -29,20 +29,34 @@ export default function Page() {
         </a>
       </header>
 
+      {/* official campaign media behind the live scene: the portrait opens the page, the splash film belongs to 2.0 */}
+      <div className="backdrop">
+        <picture className="backdrop__photo">
+          <img
+            src="/photos/kylie-cosmic.webp"
+            alt="Kylie Jenner holding a Cosmic bottle up to the light (campaign photography © Kylie Cosmetics)"
+            fetchPriority="high"
+            width={1900}
+            height={1065}
+          />
+        </picture>
+        <video
+          className="backdrop__video"
+          src="/video/cosmic-2-0-splash.mp4"
+          poster="/photos/cosmic-2-0-campaign.webp"
+          muted
+          loop
+          playsInline
+          preload="none"
+          aria-hidden="true"
+          tabIndex={-1}
+        />
+      </div>
+
       <main>
         {/* 01 — silhouette */}
         <section id="silhouette" data-scene className="scene scene--silhouette" aria-labelledby="t-hero">
           <div className="sticky">
-            <picture className="poster">
-              <source media="(max-width: 760px)" srcSet="/renders/hero-m.webp" />
-              <img
-                src="/renders/hero.webp"
-                alt="A sculptural perfume bottle emerging from a dark background"
-                fetchPriority="high"
-                width={1600}
-                height={1000}
-              />
-            </picture>
             <div className="hero">
               <p className="kicker" data-fade="-1,0,0.5,0.75">
                 An unofficial concept study of a fragrance bottle
@@ -50,8 +64,11 @@ export default function Page() {
               <h1 id="t-hero" className="display display--hero" data-fade="-1,0,0.6,0.85">
                 cosmic
               </h1>
-              <p className="lede" data-fade="0.12,0.3,0.7,0.9">
+              <p className="lede" data-fade="0.5,0.66,0.82,0.96">
                 Before you see the object, you see its light.
+              </p>
+              <p className="hero__credit" data-fade="-1,0,0.6,0.85">
+                Campaign photography © Kylie Cosmetics
               </p>
               <p className="hero__legal" data-fade="-1,0,0.6,0.85">
                 Fan-made design concept inspired by COSMIC by Kylie Jenner. Not the official website and not

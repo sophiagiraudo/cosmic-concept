@@ -35,7 +35,7 @@ async function capture(viewport, suffix) {
       },
       [id, at],
     );
-    await page.waitForTimeout(2600); // let the damped poses settle
+    await page.waitForTimeout(name === "hero" ? 4200 : 2600); // let the damped poses (and the opening formation) settle
     await sharp(await page.screenshot()).webp({ quality: 85 }).toFile(`docs/screenshots/${name}${suffix}.webp`);
     // scene only: hide the interface
     await page.addStyleTag({ content: "body *:not(canvas){visibility:hidden!important} canvas{visibility:visible!important}" }).then((h) => h);

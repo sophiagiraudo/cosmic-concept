@@ -3,6 +3,9 @@
 | Asset | Dónde | Origen | Licencia / crédito |
 |---|---|---|---|
 | Fotos de producto (9: 3 fragancias × 30/50/100 ml) | `public/products/*.webp` | Imágenes oficiales de kyliecosmetics.com (CDN de Shopify), recortadas con `scripts/cutouts.mjs` | © Kylie Cosmetics. Usadas sin fines comerciales en un portfolio; crédito visible en la escena del objeto y en el footer. Se usa la de 50 ml; las otras quedan para variantes futuras |
+| Foto de campaña: Kylie con el frasco Cosmic | `public/photos/kylie-cosmic.webp` | Banner oficial `0307_Fragrance_1728x969_mkt_desktop.jpg` de kyliecosmetics.com (1900×1065) | © Kylie Cosmetics. Fondo del hero, con crédito visible ("Campaign photography © Kylie Cosmetics"). La foto no se edita: sólo encuadre, zoom lento y un barrido de luz CSS por encima |
+| Foto de campaña de 2.0 | `public/photos/cosmic-2-0-campaign.webp` | Banner oficial `v1_kylie_cosmic-2.0_Launch_HP_banner_desktop` | © Kylie Cosmetics. Póster del video de 2.0 |
+| Video de 2.0 (splash) | `public/video/cosmic-2-0-splash.mp4` | Video de la página de producto de Cosmic 2.0 (CDN de Shopify), 2500×1406, 11 s, 7,5 MB | © Kylie Cosmetics. Fondo de la colección cuando 2.0 está activo; mudo, sin precarga hasta acercarse a la colección |
 | Escaneo del frasco | `public/models/cosmic-body.bin` | Generado con Hunyuan3D-2.1 (Hugging Face) a partir de la foto oficial del 2.0 sin tapa; limpiado con `scripts/prepare-bottle.mjs` (aplanado de base y cuello, Taubin, meshoptimizer a 24k triángulos) | Malla derivada de una foto © Kylie Cosmetics. Se usa sólo como estudio en la secuencia de modelado |
 | Perfil medido del frasco | `src/components/scene/bottleForm.ts` | 97 filas de ancho medidas sobre la foto frontal oficial de Intense | Propio (medición) |
 | Jarrón de arcilla, formas, objetos de notas | código (`bottleForm.ts`, `Ingredients.tsx`) | Procedural | Propio |
@@ -17,8 +20,8 @@
 
 - **Meshy**: el plan gratis no deja descargar el modelo.
 - **GLB de ChatGPT** (`Cosmic_Rosa_v1`): tapa demasiado grande, sin la ranura, vidrio y líquido superpuestos.
-- **Foto de campaña de Kylie** ("DREAM AND SCENT"): todavía no está en el proyecto. Si se suma, va con
-  crédito y sin alterar la cara.
+- **Frasco en capas apiladas** (primer intento de darle grosor a la foto): se veían escalones. Se
+  reemplazó por el sólido "inflado" de `photoSolid.ts` (superficie lisa calculada desde la silueta).
 
 ## Originales
 

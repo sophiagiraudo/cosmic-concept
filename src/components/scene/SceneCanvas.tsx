@@ -6,11 +6,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { fragrances } from "@/data/fragrances";
 import { story } from "@/lib/story";
-import { computePose, paletteAt } from "@/lib/pose";
+import { computePose, mediaCover, paletteAt } from "@/lib/pose";
 import { clamp, smoothstep } from "@/lib/timeline";
 import { BottleForm, CAP_BASE_Y, createCapGeometry, hollowDirection, TOTAL_HEIGHT } from "./bottleForm";
 import { Ingredients } from "./Ingredients";
 import { Warmup } from "./Warmup";
+import { makePhotoSolid } from "./photoSolid";
 import { applyBody, applyCap, createResolved, resolveMaterial, variantResolved } from "./materials";
 
 const damp = THREE.MathUtils.damp;
@@ -24,7 +25,7 @@ const backdropVert = /* glsl */ `
   void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }
 `;
 const backdropFrag = /* glsl */ `
-  uniform vec3 uA; uniform vec3 uB; uniform vec3 uGlow; uniform float uAspect; uniform float uTime;
+  uniform vec3 uA; uniform vec3 uB; uniform vec3 uGlow; uniform float uAspect; uniform float uTime; uniform float uAlpha;
   varying vec2 vUv;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   void main() {
@@ -38,6 +39,8 @@ const backdropFrag = /* glsl */ `
     // grain lives in a CSS layer: inside WebGL it would leak into the glass refraction
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
+    // where campaign media shows through, the backdrop thins out (premultiplied alpha)
+    gl_FragColor *= uAlpha;
   }
 `;
 
@@ -50,10 +53,13 @@ function Backdrop() {
       uGlow: { value: new THREE.Color() },
       uAspect: { value: 1 },
       uTime: { value: 0 },
+      uAlpha: { value: 1 },
     }),
     [],
   );
   const target = useMemo(() => ({ a: new THREE.Color(), b: new THREE.Color(), g: new THREE.Color() }), []);
+  // R3F copies the uniforms object onto the material: write numbers through the material itself
+  const mat = useRef<THREE.ShaderMaterial>(null);
   useFrame((state, dt) => {
     const pal = paletteAt(story);
     target.a.set(pal.bgA);
@@ -64,12 +70,17 @@ function Backdrop() {
     uniforms.uB.value.lerp(target.b, k);
     uniforms.uGlow.value.lerp(target.g, k);
     uniforms.uAspect.value = size.width / Math.max(1, size.height);
-    uniforms.uTime.value = state.clock.elapsedTime;
+    const media = mediaCover(story);
+    const u = mat.current?.uniforms ?? uniforms;
+    u.uAspect.value = size.width / Math.max(1, size.height);
+    u.uTime.value = state.clock.elapsedTime;
+    u.uAlpha.value = 1 - Math.max(media.photo, media.video);
   });
   return (
     <mesh frustumCulled={false} renderOrder={-1000}>
       <planeGeometry args={[2, 2]} />
       <shaderMaterial
+        ref={mat}
         vertexShader={backdropVert}
         fragmentShader={backdropFrag}
         uniforms={uniforms}
@@ -344,13 +355,10 @@ function usePhotos() {
   return tex;
 }
 
-/** size a unit plane to a texture at PHOTO_HEIGHT, base on y=0 */
-function fitPhoto(mesh: THREE.Mesh, t: THREE.Texture, squeeze = 1) {
-  const img = t.image as { width: number; height: number };
-  const w = (img.width / img.height) * PHOTO_HEIGHT;
-  mesh.scale.set(Math.max(0.02, w * squeeze), PHOTO_HEIGHT, 1);
-  mesh.position.y = PHOTO_HEIGHT / 2;
-}
+/** resting lean per fragrance (radians), so the three bottles don't all stand the same way */
+const LEAN = [0, -0.13, 0.11];
+/** the furthest a variant turn goes before the next photograph takes over (never edge-on) */
+const TURN_MAX = 0.62;
 
 /** turns the scanned body so its diagonal groove faces the camera at rest */
 const SCAN_ROTATION = 0;
@@ -378,10 +386,15 @@ function Rig() {
     };
   }, [form]);
   const photos = usePhotos();
-  const photoPlane = useRef<THREE.Mesh>(null);
-  const photoMat = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, opacity: 0 }), []);
-  const trioPhotoMats = useMemo(() => [0, 1].map(() => new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, opacity: 0 })), []);
-  const trioPlanes = useRef<(THREE.Mesh | null)[]>([]);
+  const slab = useMemo(() => makePhotoSolid(), []);
+  const trioSlabs = useMemo(() => [makePhotoSolid(), makePhotoSolid()], []);
+  useEffect(
+    () => () => {
+      slab.dispose();
+      trioSlabs.forEach((s) => s.dispose());
+    },
+    [slab, trioSlabs],
+  );
   const sculpt = useRef<THREE.Group>(null);
   const group = useRef<THREE.Group>(null);
   const cap = useRef<THREE.Group>(null);
@@ -389,6 +402,7 @@ function Rig() {
   const trio = useRef<(THREE.Group | null)[]>([]);
   const resolved = useMemo(() => createResolved(), []);
   const cur = useRef<ReturnType<typeof computePose> | null>(null);
+  const intro = useRef(-1);
 
   const mats = useMemo(() => {
     const body = new THREE.MeshPhysicalMaterial({
@@ -468,21 +482,27 @@ function Rig() {
       sculpt.current.visible = photoOn < 0.55;
       sculpt.current.scale.setScalar(1 - 0.06 * photoOn);
     }
-    const plane = photoPlane.current;
-    if (plane && photos) {
+    if (photos) {
       const a = Math.floor(c.material + 1e-4);
       const frac = c.material - a;
-      const turn = calm ? 1 : Math.abs(Math.cos(Math.PI * frac));
-      const t = photos[Math.min(photos.length - 1, frac < 0.5 ? a : a + 1)];
-      if (photoMat.map !== t) {
-        photoMat.map = t;
-        photoMat.needsUpdate = true;
-      }
-      fitPhoto(plane, t, turn);
-      photoMat.opacity = smoothstep(0.25, 1, photoOn) * (calm ? 1 : smoothstep(0, 0.12, turn) * 0.2 + 0.8);
-      plane.visible = photoOn > 0.01;
-      // counter the group spin: the photo always faces the camera, with a slight sway
-      plane.rotation.set(0, -c.rotY + (calm ? 0 : Math.sin(c.rotY) * 0.1), 0);
+      const next = frac >= 0.5;
+      const t = photos[Math.min(photos.length - 1, next ? a + 1 : a)];
+      // the bottle swings away to TURN_MAX, the next one swings in from the other side
+      const swing = calm ? 0 : next ? -(1 - frac) * 2 * TURN_MAX : frac * 2 * TURN_MAX;
+      const atSwap = 1 - Math.abs(frac - 0.5) * 2;
+      const dip = calm ? 1 : 1 - 0.4 * smoothstep(0.7, 1, atSwap);
+      const lean = THREE.MathUtils.lerp(LEAN[a] ?? 0, LEAN[a + 1] ?? LEAN[a] ?? 0, smoothstep(0, 1, frac));
+      const time = state.clock.elapsedTime;
+      const idle = calm ? 0 : Math.sin(time * 0.45) * 0.16;
+      // the first bottle materialises from grains when the page opens
+      if (intro.current < 0) intro.current = time;
+      const formed = calm ? 1 : smoothstep(0.4, 3.2, time - intro.current);
+      // Cosmic is clear glass: its back surface stays faint so the bottle reads as transparent
+      const backOpacity = THREE.MathUtils.lerp(0.3, 1, clamp(c.material));
+      slab.set(t, smoothstep(0.25, 1, photoOn) * dip, PHOTO_HEIGHT, formed, backOpacity);
+      slab.group.visible = photoOn > 0.01;
+      // counter the group spin so the label faces the camera, then lean and swing in its own frame
+      slab.group.rotation.set(0, -c.rotY + swing + idle, lean - c.tiltZ * 0.5, "YXZ");
     }
 
     camera.position.set(c.camX, c.camY, c.camZ);
@@ -523,20 +543,13 @@ function Rig() {
       const spread = story.mobile ? 1.15 : 1.85;
       t.visible = c.trio > 0.01;
       t.position.set(side * spread * c.trio, c.y + (1 - c.trio) * -2.4, -0.4);
-      t.rotation.set(0, photos ? side * -0.12 : c.rotY * 0.6 + side * 0.9, 0);
-      const tp = trioPlanes.current[i];
-      const tm = trioPhotoMats[i];
-      if (photos && tp) {
-        const tex = photos[i + 1];
-        if (tm.map !== tex) {
-          tm.map = tex;
-          tm.needsUpdate = true;
-        }
-        fitPhoto(tp, tex);
-        tm.opacity = c.trio;
-      }
+      const sway = story.reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 0.4 + i * 2) * 0.18;
+      t.rotation.set(0, photos ? side * -0.35 + sway : c.rotY * 0.6 + side * 0.9, photos ? (LEAN[i + 1] ?? 0) * 1.2 : 0, "YXZ");
+      const ts = trioSlabs[i];
+      if (photos) ts.set(photos[i + 1], c.trio, PHOTO_HEIGHT);
+      ts.group.visible = !!photos;
       t.children.forEach((child) => {
-        if (child !== tp) child.visible = !photos;
+        if (child !== ts.group) child.visible = !photos;
       });
       t.scale.setScalar(c.scale * (0.92 + 0.08 * c.trio));
     });
@@ -551,9 +564,7 @@ function Rig() {
             <Cap material={mats.cap} />
           </group>
         </group>
-        <mesh ref={photoPlane} material={photoMat} visible={false} renderOrder={2}>
-          <planeGeometry args={[1, 1]} />
-        </mesh>
+        <primitive object={slab.group} visible={false} />
         {[0, 1].map((i) => (
           <mesh
             key={i}
@@ -576,15 +587,7 @@ function Rig() {
         >
           <mesh geometry={form.geometry} material={m.body} />
           <Cap material={m.cap} />
-          <mesh
-            ref={(el) => {
-              trioPlanes.current[i] = el;
-            }}
-            material={trioPhotoMats[i]}
-            renderOrder={2}
-          >
-            <planeGeometry args={[1, 1]} />
-          </mesh>
+          <primitive object={trioSlabs[i].group} />
         </group>
       ))}
       <Ingredients follow={group} />
@@ -615,7 +618,7 @@ export default function SceneCanvas() {
       className="stage-canvas"
       dpr={dpr}
       camera={{ fov: 30, near: 0.1, far: 60, position: [0, 0.95, 6.4] }}
-      gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
+      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
       aria-hidden
     >
       <PerformanceMonitor

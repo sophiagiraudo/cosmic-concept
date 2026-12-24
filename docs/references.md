@@ -11,8 +11,8 @@ cómo se cuenta un objeto con scroll.
   de vainilla, pétalos) con etiquetas tipo máquina de escribir. Inspira los "mundos" de cada fragancia,
   hechos en 3D procedural (no se usa esa imagen).
 - **Caja de Cosmic**: el canto con el nombre en minúscula. Inspira el uso de minúscula y la paleta.
-- **Foto de campaña de Kylie** (luz sobre los ojos, "DREAM AND SCENT"): pedida por Sofía para el hero.
-  **Pendiente**: no se encontró el archivo en el sitio oficial y no se usa hasta tenerlo con crédito.
+- **Foto de campaña de Kylie con el frasco Cosmic** (banner oficial `0307_Fragrance`, link de Sofía):
+  fondo del hero, con crédito. El banner de 2.0 y su video de splash acompañan a 2.0 en la colección.
 
 ## Patrones de interacción
 

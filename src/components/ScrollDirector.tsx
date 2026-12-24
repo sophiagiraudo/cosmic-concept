@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { fragrances } from "@/data/fragrances";
 import { publish, SCENES, story, type SceneId } from "@/lib/story";
-import { paletteAt } from "@/lib/pose";
+import { mediaCover, paletteAt } from "@/lib/pose";
 import { activeIndex, collectionValue, hexToRgb, notesStage, sectionProgress, windowed } from "@/lib/timeline";
 
 const SceneCanvas = dynamic(() => import("./scene/SceneCanvas"), { ssr: false });
@@ -65,6 +65,11 @@ export default function ScrollDirector() {
       return { el, win, step, scene };
     });
 
+    const photo = document.querySelector<HTMLElement>(".backdrop__photo");
+    const video = document.querySelector<HTMLVideoElement>(".backdrop__video");
+    let lastPhoto = "";
+    let lastVideo = "";
+
     const colour = { cur: null as null | Record<string, number[]>, last: "" };
     let raf = 0;
     let lastT = performance.now();
@@ -110,6 +115,28 @@ export default function ScrollDirector() {
           f.el.style.transform = story.reducedMotion ? "" : `translate3d(0, ${((1 - v) * 18).toFixed(1)}px, 0)`;
           f.el.classList.toggle("is-faded", v < 0.02);
         }
+      }
+
+      // campaign media: the portrait gives way as the bottle forms; the splash film plays behind 2.0
+      const p = story.progress;
+      const media = mediaCover(story);
+      const photoO = media.photo.toFixed(3);
+      if (photo && photoO !== lastPhoto) {
+        lastPhoto = photoO;
+        photo.style.opacity = photoO;
+        photo.style.visibility = photoO === "0.000" ? "hidden" : "";
+      }
+      if (video) {
+        const v = media.video;
+        const vo = v.toFixed(3);
+        if (vo !== lastVideo) {
+          lastVideo = vo;
+          video.style.opacity = vo;
+        }
+        if (p.object > 0.4 && video.preload === "none") video.preload = "auto";
+        const shouldPlay = v > 0.02 && !story.reducedMotion;
+        if (shouldPlay && video.paused) video.play().catch(() => {});
+        else if (!shouldPlay && !video.paused) video.pause();
       }
 
       // backdrop colours (also used by the DOM fallback)

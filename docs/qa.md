@@ -39,8 +39,11 @@ npm run build && npm run test:e2e     # escribe docs/e2e-results.json
 
 | | LCP (elemento) | CLS | INP (peor interacción) |
 |---|---|---|---|
-| Desktop 1440×900 | 0,70–0,86 s (`h1` del hero) | 0,000 | 64–104 ms |
-| Mobile 390×844, CPU 4×, ~1,6 Mbps / 150 ms | 1,0 s (aviso legal del hero) | 0,000 | 48–56 ms |
+| Desktop 1440×900 | 1,12–1,14 s (foto de campaña del hero) | 0,000 | 96–104 ms |
+| Mobile 390×844, CPU 4×, ~1,6 Mbps / 150 ms | 1,33–1,51 s (foto de campaña del hero) | 0,000 | 64–80 ms |
+
+Con la foto de campaña en el hero, el LCP pasó a ser la imagen (antes era el título). Sigue debajo del
+objetivo con margen. Medido en 3 corridas seguidas, 16/16 checks en cada una.
 
 Objetivo del brief: LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1. **Cumple en laboratorio.** No son datos de
 campo (no hay deploy ni usuarios reales): conviene medir con CrUX / RUM si se publica.
@@ -78,8 +81,11 @@ campo (no hay deploy ni usuarios reales): conviene medir con CrUX / RUM si se pu
 
 ## Pendiente / límites conocidos
 
-- La **foto de campaña de Kylie** para el hero todavía no está en el proyecto (no se encontró en el
-  sitio oficial). Cuando llegue: hero con la foto, barrido de luz y el frasco emergiendo con el scroll.
+- El frasco de las escenas 01 y 03–06 es la **foto oficial proyectada sobre un sólido liso** calculado
+  desde la silueta (`photoSolid.ts`): gira hasta ~35° y nunca queda de canto. No es un modelo 3D exacto;
+  a ángulos mayores se notaría el estiramiento del borde.
+- El video de 2.0 pesa 7,5 MB (no había ffmpeg para recomprimirlo). Se carga recién al acercarse a la
+  colección y no afecta el LCP, pero conviene una versión más liviana si se publica.
 - Probado sólo en Chrome (Windows). Falta Safari / iOS y Firefox.
 - Sin lector de pantalla real (NVDA / VoiceOver) en esta pasada; sólo revisión de semántica y ARIA.
 - La secuencia 3D (escenas 01–02) usa vidrio por transmisión: en GPUs muy débiles el `PerformanceMonitor`

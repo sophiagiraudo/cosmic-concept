@@ -39,29 +39,37 @@ npm run build && npm run test:e2e     # escribe docs/e2e-results.json
 
 | | LCP (elemento) | CLS | INP (peor interacción) |
 |---|---|---|---|
-| Desktop 1440×900 | 0,99–1,24 s (póster del film del hero) | 0,000 | 64–152 ms en la mayoría de las corridas; ver nota |
-| Mobile 390×844, CPU 4×, ~1,6 Mbps / 150 ms | 1,24–1,36 s (póster del film del hero) | 0,000 | 56–88 ms |
+| Desktop 1440×900 | 1,69–2,03 s (el wordmark del hero) | 0,000 | 152–688 ms; ver nota |
+| Mobile 390×844, CPU 4×, ~1,6 Mbps / 150 ms | 1,70–1,78 s (el wordmark del hero) | 0,000 | 88–120 ms |
 
-Desde que el hero es un `<video>` (diciembre 2026), el LCP es su póster (`cosmic-hero-poster.webp`,
-23 KB, precargado con prioridad alta).
+Medido el 24/12/2026 tras la pasada de feedback (film completo a 1920 px, retrato, frasco abierto,
+wordmark en Poppins). El LCP subió de ~1 s a ~1,7 s en desktop: con la caché fría, el primer pintado
+en Chrome headless llega a los ~1,65 s **también en la versión anterior** medida con el mismo script
+(1656 ms en las dos), así que la diferencia con las corridas viejas es de condiciones del laboratorio,
+no del código. Cumple el objetivo de 2,5 s.
 
-**Nota sobre el INP de desktop: falla de forma intermitente en el laboratorio.** En Chrome headless
-(composición por software) el check de desktop falla en algunas corridas: un frame de ~350–430 ms
-justo en la tecla Tab del skip link. Biseccionado:
-- Pasa 5/5 si el `<video>` del hero se reemplaza por una `<img>` con su póster.
-- No cambia nada sacando el `src` del film, su máscara, la pausa al salir del hero, las fotos nuevas
-  o todo el 3D nuevo (trío de 2.0, charco).
+**Nota sobre el INP de desktop: falla en el laboratorio, no en Chrome real.** En Chrome headless
+(gráficos y composición por software, SwiftShader) el check de desktop da 152–688 ms en la tecla Tab
+del skip link; casi todo es *presentation delay* (input delay y procesamiento ≈ 0 ms): el cuadro
+siguiente tarda en dibujarse. Lo que se probó:
+- Ni el tamaño del film (1600 o 1920 px), ni la fuente, ni las animaciones del retrato y del bokeh,
+  ni el filtrado anisotrópico, ni la subida de texturas lo cambian.
+- Sí ayudaron, y quedaron: compilar y precalentar el 3D **de a partes**, cada una en su propio momento
+  libre (`Warmup.tsx`), subir las texturas una por una (`upload.ts`) y montar el 3D recién después del
+  primer pintado y de la carga (`ScrollDirector.tsx`). Antes de eso el INP era de 0,8–1,2 s y el scroll
+  con rueda podía quedar bloqueado.
 
-La causa es el elemento de video compuesto por software. En Chrome real con GPU, la misma secuencia
-(scroll, volver arriba, Tab) mide **40 ms**. El umbral del test no se tocó: el check queda en rojo
-cuando pasa, y conviene confirmarlo con datos de campo (CrUX / RUM) ahora que el sitio está publicado.
+En Chrome real con GPU, la misma secuencia (scroll, volver arriba, Tab) no registra ninguna
+interacción de más de 104 ms (umbral del buffer de Event Timing). El umbral del test no se tocó: el
+check queda en rojo, y conviene confirmarlo con datos de campo (CrUX / RUM) ahora que el sitio está
+publicado.
 
-Objetivo del brief: LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1. LCP y CLS cumplen siempre en laboratorio;
-el INP cumple en mobile siempre y en desktop salvo la intermitencia de arriba.
+Objetivo del brief: LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1. LCP y CLS cumplen en laboratorio; el INP
+cumple en mobile y falla en desktop sólo en el headless por software.
 
 ### Mejoras de rendimiento de esta pasada (film, fotos y trío)
 
-- Films reencodeados a resolución web: hero = el film de 2.0 completo (el mismo archivo que la colección); 2.0 → 1600×900, 4,2 MB;
+- Films reencodeados a resolución web: el film de 2.0 (hero y colección, el mismo archivo) a 1920×1080, CRF 21, 9,6 MB, para que a pantalla completa no se vea blando;
   Intense 4K → 1600×900, 0,4 MB.
 - Las capas de fondo en opacidad 0 se sacan de la composición (`visibility: hidden`), y las fotos de
   fondo se piden recién al acercarse a la colección (`data-src`).

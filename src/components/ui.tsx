@@ -213,7 +213,7 @@ export function TrioSpin() {
     story.trioSpin = performance.now() / 1000;
   }, []);
   return (
-    <button type="button" className="trio-hit" onClick={spin} data-fade="-0.12,0.04,0.5,0.62">
+    <button type="button" className="trio-hit" onClick={spin} data-fade="-0.12,0.04,0.2,0.28">
       <span className="trio-hit__hint">
         <span aria-hidden>↻ </span>Tap to spin the bottles
       </span>

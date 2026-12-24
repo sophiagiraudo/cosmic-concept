@@ -32,7 +32,13 @@ export interface Pose {
   photo: number;
   /** the making: how far the sphere cap has lifted off the body (0..1) */
   lift: number;
-  /** the making: how whole the body is (1) or scattered into grains (towards 0) */
+  /** the closed bottle (product photograph) on screen: 0 while the portrait or the open bottle holds the stage */
+  show: number;
+  /** the making: the open bottle (body and sprayer) on screen, how full it is, and how high its cap floats */
+  open: number;
+  openFill: number;
+  capRaise: number;
+  /** the making: how full the bottle is with light (1 = whole, towards 0 = empty to its base) */
   grain: number;
 }
 
@@ -74,8 +80,8 @@ export function computePose(s: StoryState): Pose {
   const inNotes = smoothstep(0, 0.1, p.notes);
   const inClosing = smoothstep(0, 0.25, p.closing);
 
-  // opening: the bottle forms beside the campaign portrait, then steps to the centre
-  const toCentre = smoothstep(0.12, 0.85, p.silhouette);
+  // opening: the bottle floats beside the film, fades as the portrait arrives, and is centred by the making
+  const toCentre = smoothstep(0.45, 0.95, p.silhouette);
   let x = lerp(m ? 0.78 : 2.85, 0, toCentre);
   let y = lerp(m ? -0.6 : 0.1, 0, toCentre);
   x = lerp(x, m ? 0 : 0.95, inCollection);
@@ -151,8 +157,14 @@ export function computePose(s: StoryState): Pose {
     notes: smoothstep(0.02, 0.14, p.notes) * (1 - smoothstep(0.92, 1, p.notes)),
     notesStage: s.notesStage,
     photo: 1,
-    lift: smoothstep(0.06, 0.3, p.form) * (1 - smoothstep(0.72, 0.92, p.form)),
-    grain: 1 - 0.65 * smoothstep(0.28, 0.42, p.form) * (1 - smoothstep(0.5, 0.7, p.form)),
+    // the closed bottle's own cap never lifts: the making uses the official photograph of the open bottle
+    lift: 0,
+    // the closed bottle drains away before Cosmic's photograph, stays out through 2.0 (its trio), fills again for Intense
+    grain: 1 - Math.max(cosmicStill(s), inCollection * (1 - smoothstep(0, 0.06, p.notes)) * (1 - smoothstep(1.3, 1.75, s.variant))),
+    show: Math.max(1 - smoothstep(0.16, 0.28, p.silhouette), smoothstep(0.86, 0.95, p.form)),
+    open: smoothstep(0, 0.04, p.form) * (1 - smoothstep(0.86, 0.95, p.form)),
+    openFill: smoothstep(0.02, 0.38, p.form),
+    capRaise: 1 - smoothstep(0.55, 0.84, p.form),
   };
 }
 
@@ -163,23 +175,46 @@ export function computePose(s: StoryState): Pose {
  */
 export function mediaCover(s: StoryState) {
   const p = s.progress;
-  const photo = 1 - smoothstep(0.42, 0.95, p.silhouette);
+  const photo = 1 - smoothstep(0.3, 0.46, p.silhouette);
   const inCollection = smoothstep(0, 0.05, p.collection) * (1 - smoothstep(0, 0.06, p.notes));
   const near = (i: number) => smoothstep(0, 1, Math.max(0, Math.min(1, 1 - Math.abs(s.variant - i) * 2.2)));
   const inNotes = smoothstep(0.02, 0.1, p.notes) * (1 - smoothstep(0.9, 1, p.notes));
   const notesOf = (i: number) => inNotes * (s.notesVariant === i ? 1 : 0);
-  // Cosmic's still is already there when the collection opens on it
-  const pinkIn = smoothstep(0.88, 1, p.object) * (1 - smoothstep(0, 0.06, p.notes));
-  // backdrop layers, in DOM order: [Cosmic pink still, 2.0 splash film, Intense film, 2.0 scent still, Intense paint still]
-  const videos = [pinkIn * near(0), inCollection * near(1) * 0.92, inCollection * near(2) * 0.92, notesOf(1), notesOf(2)];
+  // after the film: Kylie holding Cosmic to the light, until the making begins
+  const portrait = smoothstep(0.3, 0.46, p.silhouette) * (1 - smoothstep(0, 0.1, p.form));
+  const beat = banner20(s);
+  // backdrop layers, in DOM order:
+  // [portrait, Cosmic pink still, 2.0 splash film, 2.0 banner, Intense film, 2.0 scent still, Intense paint still]
+  const videos = [
+    portrait,
+    cosmicStill(s),
+    inCollection * near(1) * 0.92 * (1 - beat),
+    inCollection * near(1) * beat,
+    inCollection * near(2) * 0.92,
+    notesOf(1),
+    notesOf(2),
+  ];
   return { photo, videos, video: Math.max(...videos) };
 }
 
-/** The 2.0 trio (three bottles around the pen spray): only while 2.0 rests in the collection. */
+/** Cosmic's pink photograph: it takes over from the bottle at the end of the object scene and holds Cosmic's step. */
+export function cosmicStill(s: StoryState) {
+  const p = s.progress;
+  const arrive = smoothstep(0.86, 0.97, p.object);
+  const leave = Math.max(smoothstep(0.45, 0.85, s.variant), smoothstep(0, 0.06, p.notes));
+  return arrive * (1 - leave);
+}
+
+/** 2.0's second beat in the collection: the launch portrait among bokeh takes over from the trio and the splash. */
+export function banner20(s: StoryState) {
+  return smoothstep(0.24, 0.36, s.steps[1] ?? 0);
+}
+
+/** The 2.0 trio (three bottles around the pen spray): while 2.0 rests in the collection, before its second beat. */
 export function trioShow(s: StoryState) {
   const p = s.progress;
   const inCollection = smoothstep(0.02, 0.08, p.collection) * (1 - smoothstep(0, 0.05, p.notes));
-  return inCollection * smoothstep(0.62, 0.92, 1 - Math.abs(s.variant - 1));
+  return inCollection * smoothstep(0.62, 0.92, 1 - Math.abs(s.variant - 1)) * (1 - banner20(s));
 }
 
 /** Variant palette for a continuous index, swapping in step with the material. */

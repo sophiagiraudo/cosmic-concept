@@ -30,6 +30,8 @@ export interface StoryState {
   spin: number;
   /** when the 2.0 trio was last tapped (performance.now() seconds; 0 = never) */
   trioSpin: number;
+  /** how far the viewport has travelled into each fragrance article (0 at its top, 1 at its bottom) */
+  steps: number[];
   reducedMotion: boolean;
   mobile: boolean;
 }
@@ -42,6 +44,7 @@ export const story: StoryState = {
   notesStage: 0,
   spin: 0,
   trioSpin: 0,
+  steps: [0, 0, 0],
   reducedMotion: false,
   mobile: false,
 };

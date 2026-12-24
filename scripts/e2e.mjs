@@ -46,9 +46,11 @@ try {
     assert(t.includes(DISCLAIMER), "disclaimer missing or altered");
   });
   await check("visible 'not official' notice in the hero", async () => {
-    const legal = page.locator(".hero__legal");
-    assert(await legal.isVisible(), "hero legal notice not visible");
-    assert(/Not the official website/.test(await legal.innerText()), "wrong wording");
+    // the opening keeps an "Unofficial concept" label on screen; the full notice lives in the footer
+    const tag = page.locator(".masthead__tag");
+    assert(await tag.isVisible(), "unofficial label not visible");
+    assert(/unofficial concept/i.test(await tag.innerText()), "wrong label");
+    assert(/Not the official website/.test(await page.locator(".footer__legal").innerText()), "footer notice wording");
   });
   await check("photo credit present", async () => {
     assert((await page.locator("text=© Kylie Cosmetics").count()) >= 1, "no credit");

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Courier_Prime, Figtree } from "next/font/google";
+import { Courier_Prime, Figtree, Poppins } from "next/font/google";
 import "./globals.css";
 import { asset } from "@/lib/asset";
 
@@ -11,6 +11,14 @@ const display = Figtree({
   subsets: ["latin"],
   weight: "variable",
   variable: "--font-display",
+  display: "swap",
+});
+
+/* the COSMIC logotype is a heavy, round geometric sans; Poppins ExtraBold is the closest free match */
+const logo = Poppins({
+  subsets: ["latin"],
+  weight: ["400", "800"],
+  variable: "--font-logo",
   display: "swap",
 });
 
@@ -46,7 +54,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${mono.variable}`}>
+    <html lang="en" className={`${display.variable} ${logo.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );

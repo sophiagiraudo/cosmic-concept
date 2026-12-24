@@ -36,13 +36,35 @@ export default function ScrollDirector() {
 
   useEffect(() => {
     const root = document.documentElement;
-    const ok = webglAvailable();
-    root.classList.add(ok ? "has-webgl" : "no-webgl");
     let idle = 0;
-    if (ok) {
-      // let the poster paint first, then bring the live scene in
+    let alive = true;
+    {
+      // the live scene comes in only once the page has painted its first content and finished loading
+      // (fonts included): the WebGL probe alone (a test context) can hold a cold main thread for a second,
+      // and the first shader compile for another, so the wordmark (LCP) must be on screen before either
       const ric = window.requestIdleCallback ?? ((cb: () => void, _o?: IdleRequestOptions) => window.setTimeout(cb, 200));
-      idle = ric(() => setGl(true), { timeout: 1500 }) as unknown as number;
+      const start = () => {
+        if (!alive) return;
+        const ok = webglAvailable();
+        root.classList.add(ok ? "has-webgl" : "no-webgl");
+        if (ok) idle = ric(() => setGl(true), { timeout: 1500 }) as unknown as number;
+      };
+      const painted = new Promise<void>((done) => {
+        try {
+          const po = new PerformanceObserver((list) => {
+            if (list.getEntriesByName("first-contentful-paint").length) {
+              po.disconnect();
+              done();
+            }
+          });
+          po.observe({ type: "paint", buffered: true });
+        } catch {
+          done();
+        }
+      });
+      const loadedPage = new Promise<void>((done) => (document.readyState === "complete" ? done() : window.addEventListener("load", () => done(), { once: true })));
+      const ready = Promise.all([painted, loadedPage]).then(() => document.fonts?.ready);
+      Promise.race([ready, new Promise((r) => window.setTimeout(r, 3000))]).then(() => requestAnimationFrame(() => requestAnimationFrame(start)));
     }
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -66,7 +88,7 @@ export default function ScrollDirector() {
     });
 
     const photo = document.querySelector<HTMLElement>(".backdrop__photo");
-    const videos = Array.from(document.querySelectorAll<HTMLVideoElement | HTMLImageElement>(".backdrop__video"));
+    const videos = Array.from(document.querySelectorAll<HTMLElement>(".backdrop__video"));
     const lastVideo = videos.map(() => "");
     // a film with data-start skips its opening (the 2.0 film opens on the same portrait as the hero) and loops from there
     for (const v of videos) {
@@ -118,10 +140,11 @@ export default function ScrollDirector() {
 
       // per-step positions (fragrance articles)
       const stepPos = new Map<HTMLElement, number>();
-      for (const s of steps) {
+      steps.forEach((s, i) => {
         const r = s.getBoundingClientRect();
         stepPos.set(s, -r.top / r.height);
-      }
+        story.steps[i] = -r.top / r.height;
+      });
 
       for (const f of fades) {
         const x = f.step ? stepPos.get(f.step)! : f.scene ? story.progress[f.scene] : 0;
@@ -160,7 +183,9 @@ export default function ScrollDirector() {
           video.style.visibility = vo === "0.000" ? "hidden" : "";
         }
         if (!(video instanceof HTMLVideoElement)) {
-          if (p.object > 0.4 && video.dataset.src && !video.src) video.src = video.dataset.src;
+          // stills (alone or inside a moving layer) load once the visitor nears the collection
+          const img = video instanceof HTMLImageElement ? video : video.querySelector("img");
+          if (img && p.object > 0.4 && img.dataset.src && !img.getAttribute("src")) img.src = img.dataset.src;
           return;
         }
         if (p.object > 0.4 && video.preload === "none") video.preload = "auto";
@@ -197,6 +222,7 @@ export default function ScrollDirector() {
     raf = requestAnimationFrame(frame);
 
     return () => {
+      alive = false;
       cancelAnimationFrame(raf);
       window.removeEventListener("load", onLoad);
       if (idle) (window.cancelIdleCallback ?? window.clearTimeout)(idle);

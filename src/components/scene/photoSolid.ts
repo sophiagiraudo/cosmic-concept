@@ -9,7 +9,8 @@ import * as THREE from "three";
  * at the rim. Turned up to ~55° it reads as a real, rounded bottle: no edge-on line and no
  * stacked layers. The photo itself is never altered, only projected onto that surface.
  *
- * `form` drives a dissolve: the bottle materialises from scattered grains (0 = gone, 1 = whole).
+ * `form` drives a fill: the bottle fills with light from the base up, like liquid (0 = empty, 1 = whole).
+ * The silhouette is cut with a soft, pixel-wide ramp on the photo's alpha, so its edges stay smooth as it turns.
  */
 
 /** grid resolution across the width (height follows the photo's aspect) */
@@ -136,7 +137,7 @@ function buildGeometry(tex: THREE.Texture) {
   return entry;
 }
 
-/** soft shading from the surface normal + the grain dissolve, injected into a basic material */
+/** soft shading from the surface normal + the liquid fill, injected into a basic material */
 type Uniforms = { uForm: { value: number }; uShade: { value: number }; uClip: { value: THREE.Vector2 } };
 
 function patch(mat: THREE.MeshBasicMaterial, uniforms: Uniforms, cut: number) {
@@ -151,8 +152,16 @@ function patch(mat: THREE.MeshBasicMaterial, uniforms: Uniforms, cut: number) {
         "#include <begin_vertex>\nvN = normalize(normalMatrix * normal);\nvGrain = uv * vec2(90.0, 140.0);\nvV = uv.y;",
       );
     shader.fragmentShader = shader.fragmentShader
-      // cut on the photo's own alpha (not the fade opacity), so fades stay smooth
-      .replace("#include <map_fragment>", `#include <map_fragment>\nif (sampledDiffuseColor.a < ${cut.toFixed(2)} || vV < uClip.x || vV > uClip.y) discard;`)
+      // cut on the photo's own alpha (not the fade opacity), with a one-pixel ramp instead of a hard edge
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+float aMask = sampledDiffuseColor.a;
+float aw = max(fwidth(aMask), 0.02);
+float aCut = smoothstep(${cut.toFixed(2)} - aw, ${cut.toFixed(2)} + aw, aMask);
+if (aCut <= 0.0 || vV < uClip.x || vV > uClip.y) discard;
+diffuseColor.a = diffuseColor.a / max(aMask, 0.001) * aCut;`,
+      )
       .replace(
         "#include <common>",
         `#include <common>
@@ -161,21 +170,18 @@ varying vec2 vGrain;
 varying float vV;
 uniform vec2 uClip;
 uniform float uForm;
-uniform float uShade;
-float grainHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float grainNoise(vec2 p){
-  vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(grainHash(i), grainHash(i+vec2(1,0)), f.x), mix(grainHash(i+vec2(0,1)), grainHash(i+vec2(1,1)), f.x), f.y);
-}`,
+uniform float uShade;`,
       )
       .replace(
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
-float n = grainNoise(vGrain * 0.16) * 0.55 + grainNoise(vGrain * 1.1 + 7.0) * 0.45;
-float edge = uForm * 1.15 - 0.08;
-if (n > edge) discard;
-float glow = 1.0 - smoothstep(0.0, 0.08, edge - n);
-gl_FragColor.rgb += glow * vec3(1.0, 0.86, 0.88) * 0.55 * (1.0 - step(0.999, uForm));
+// liquid fill: a soft, gently rippling surface rises from the base
+float line = uForm * 1.16 - 0.08;
+float wave = sin(vGrain.x * 0.075 + uForm * 9.0) * 0.012;
+float fillK = 1.0 - smoothstep(line - 0.05, line + 0.05, vV + wave);
+if (fillK <= 0.001) discard;
+gl_FragColor.a *= fillK;
+gl_FragColor.rgb += fillK * (1.0 - fillK) * 4.0 * vec3(1.0, 0.9, 0.92) * 0.22 * (1.0 - step(0.999, uForm));
 float facing = clamp(abs(vN.z), 0.0, 1.0);
 gl_FragColor.rgb *= mix(1.0, 0.68 + 0.32 * facing, uShade);
 gl_FragColor.rgb += pow(1.0 - facing, 3.0) * 0.12 * uShade;`,

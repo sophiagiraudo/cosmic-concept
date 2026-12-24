@@ -12,6 +12,7 @@ import { BottleForm, CAP_BASE_Y, createCapGeometry, hollowDirection, TOTAL_HEIGH
 import { Ingredients } from "./Ingredients";
 import { Warmup } from "./Warmup";
 import { makePhotoSolid } from "./photoSolid";
+import { uploadWhenIdle } from "./upload";
 import { applyBody, applyCap, createResolved, resolveMaterial, variantResolved } from "./materials";
 import { asset } from "@/lib/asset";
 
@@ -308,7 +309,11 @@ function SoftShadow({ follow }: { follow: React.RefObject<THREE.Group | null> })
     m.position.set(src.position.x, src.position.y + 0.005, 0);
     m.scale.setScalar(src.scale.x * 1.9);
     // none over the opening film: the bottle floats in front of the portrait
-    (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - computePose(story).form.clay * 0.4) * (1 - mediaCover(story).photo);
+    // only under a bottle that is on screen, and never over the campaign photographs and films
+    const pose = computePose(story);
+    const media = mediaCover(story);
+    const onStage = Math.max(pose.show * pose.grain, pose.open) * (1 - trioShow(story));
+    (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - pose.form.clay * 0.4) * onStage * (1 - Math.max(media.photo, media.video));
   });
   return (
     <mesh ref={mesh} rotation-x={-Math.PI / 2} renderOrder={1}>
@@ -335,6 +340,8 @@ const PHOTO_HEIGHT = TOTAL_HEIGHT * 1.01;
 
 function usePhotos() {
   const [tex, setTex] = useState<THREE.Texture[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const gl = useThree((s) => s.gl);
   useEffect(() => {
     let alive = true;
     const loader = new THREE.TextureLoader();
@@ -345,16 +352,16 @@ function usePhotos() {
           t.colorSpace = THREE.SRGBColorSpace;
           t.anisotropy = 4;
         });
+        uploadWhenIdle(gl, list);
         setTex(list);
       })
-      .catch(() => {
-        /* the 3D form stays on screen */
-      });
+      // only then does the sculpted 3D form stand in (shown before the photos arrive, it would flash)
+      .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
-  }, []);
-  return tex;
+  }, [gl]);
+  return { photos: tex, failed };
 }
 
 /** resting lean per fragrance (radians), so the three bottles don't all stand the same way */
@@ -373,6 +380,7 @@ const PEN = { x: -0.08, y: 1.0, h: 1.2, tilt: -0.05 };
 
 function useTexture(url: string) {
   const [tex, setTex] = useState<THREE.Texture | null>(null);
+  const gl = useThree((s) => s.gl);
   useEffect(() => {
     let alive = true;
     new THREE.TextureLoader()
@@ -381,15 +389,22 @@ function useTexture(url: string) {
         if (!alive) return t.dispose();
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;
+        uploadWhenIdle(gl, t);
         setTex(t);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [url]);
+  }, [url, gl]);
   return tex;
 }
+
+/** the open-bottle photograph: share of its height that is glass (below the sprayer), and its cap's visible height
+ *  (as a share of the closed bottle) and the share of the cap image it fills (the cut-out keeps empty rows above) */
+const OPEN_GLASS = 0.66;
+const OPEN_CAP_H = 0.25;
+const OPEN_CAP_FILL = 0.62;
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -418,7 +433,7 @@ function Rig() {
       alive = false;
     };
   }, [form]);
-  const photos = usePhotos();
+  const { photos, failed: photosFailed } = usePhotos();
   const slab = useMemo(() => makePhotoSolid(), []);
   // the sphere cap, drawn from the same photo, so it can lift off during "the making"
   const capSolid = useMemo(() => {
@@ -429,6 +444,17 @@ function Rig() {
   const trioSlabs = useMemo(() => [makePhotoSolid(), makePhotoSolid()], []);
   // 2.0 trio: three bottles and the pen, each on a pivot at its own centre so it spins in place
   const penTex = useTexture(asset("/products/cosmic-2-0-pen.webp"));
+  // the making: the official photograph of the open bottle (body with its sprayer) and its orb cap
+  const openTex = useTexture(asset("/products/cosmic-open-body.webp"));
+  const openCapTex = useTexture(asset("/products/cosmic-open-cap.webp"));
+  const open = useMemo(() => {
+    const pivot = new THREE.Group();
+    const body = makePhotoSolid();
+    const cap = makePhotoSolid();
+    pivot.add(body.group, cap.group);
+    pivot.visible = false;
+    return { pivot, body, cap };
+  }, []);
   const trio2 = useMemo(() => {
     const solids = [makePhotoSolid(), makePhotoSolid(), makePhotoSolid(), makePhotoSolid()];
     const pivots = solids.map((s) => {
@@ -445,8 +471,10 @@ function Rig() {
       capSolid.dispose();
       trioSlabs.forEach((s) => s.dispose());
       trio2.solids.forEach((s) => s.dispose());
+      open.body.dispose();
+      open.cap.dispose();
     },
-    [slab, capSolid, trioSlabs, trio2],
+    [slab, capSolid, trioSlabs, trio2, open],
   );
   const sculpt = useRef<THREE.Group>(null);
   const group = useRef<THREE.Group>(null);
@@ -512,7 +540,7 @@ function Rig() {
     const L = calm ? 30 : 4.2;
     const dtc = Math.min(dt, 1 / 20);
 
-    for (const k of ["rotY", "tiltZ", "x", "y", "scale", "camX", "camY", "camZ", "lookY", "env", "material", "trio", "notes", "notesStage", "photo", "lift", "grain"] as const) {
+    for (const k of ["rotY", "tiltZ", "x", "y", "scale", "camX", "camY", "camZ", "lookY", "env", "material", "trio", "notes", "notesStage", "photo", "lift", "grain", "show", "open", "openFill", "capRaise"] as const) {
       c[k] = damp(c[k], target[k], L, dtc);
     }
     for (const k of ["morph", "press", "clay", "bodies", "capLift"] as const) {
@@ -532,7 +560,7 @@ function Rig() {
     // the real photograph takes over from the sculpted form; a variant change reads as a card turn
     const photoOn = photos ? c.photo : 0;
     if (sculpt.current) {
-      sculpt.current.visible = photoOn < 0.55;
+      sculpt.current.visible = photoOn < 0.55 && (!!photos || photosFailed);
       sculpt.current.scale.setScalar(1 - 0.06 * photoOn);
     }
     if (photos) {
@@ -547,21 +575,21 @@ function Rig() {
       const lean = THREE.MathUtils.lerp(LEAN[a] ?? 0, LEAN[a + 1] ?? LEAN[a] ?? 0, smoothstep(0, 1, frac));
       const time = state.clock.elapsedTime;
       const idle = calm ? 0 : Math.sin(time * 0.45) * 0.16;
-      // the first bottle materialises from grains when the page opens
+      // the first bottle fades in softly once its photograph is ready
       if (intro.current < 0) intro.current = time;
-      const formed = calm ? 1 : smoothstep(0.4, 3.2, time - intro.current);
+      const appear = calm ? 1 : smoothstep(0, 1.4, time - intro.current);
       // Cosmic is clear glass: its back surface stays faint so the bottle reads as transparent
       const backOpacity = THREE.MathUtils.lerp(0.3, 1, clamp(c.material));
       // 2.0 in the collection: the bottle gives way to the trio
       const trioK = trioShow(story);
-      const opacity = smoothstep(0.25, 1, photoOn) * dip * (1 - smoothstep(0, 0.6, trioK));
-      slab.set(t, opacity, PHOTO_HEIGHT, Math.min(formed, c.grain, 1 - trioK * 0.85), backOpacity);
+      const opacity = smoothstep(0.25, 1, photoOn) * dip * appear * c.show * (1 - smoothstep(0, 0.6, trioK));
+      slab.set(t, opacity, PHOTO_HEIGHT, Math.min(c.grain, 1 - trioK * 0.85), backOpacity);
       slab.group.visible = photoOn > 0.01;
-      // the making: the sphere lifts off and tips away while the body re-forms from grains below it
+      // (the sphere lifting off is kept in code but not used: the real cap screws onto a sprayer we cannot verify)
       const lifting = c.lift > 0.002;
       const neck = slab.neck;
       slab.clip(-1, lifting ? neck : 2);
-      capSolid.set(t, lifting ? opacity : 0, PHOTO_HEIGHT, formed, backOpacity);
+      capSolid.set(t, lifting ? opacity : 0, PHOTO_HEIGHT, 1, backOpacity);
       capSolid.clip(neck, 2);
       // tip about the sphere's own centre, not the bottle's base
       const tip = -c.lift * 0.55;
@@ -570,6 +598,23 @@ function Rig() {
       capSolid.group.position.set(c.lift * 0.3 + py * Math.sin(tip), c.lift * 0.5 + py * (1 - Math.cos(tip)), c.lift * 0.2);
       // counter the group spin so the label faces the camera, then lean and swing in its own frame
       slab.group.rotation.set(0, -c.rotY + swing + idle, lean - c.tiltZ * 0.5, "YXZ");
+
+      // the making: the open bottle stands where the closed one will be; its glass matches the closed
+      // bottle's glass height, its rose-metal sprayer rises above, and the orb cap floats, then closes it
+      const openOn = openTex && openCapTex ? c.open : 0;
+      open.pivot.visible = openOn > 0.004;
+      if (openTex && openCapTex && openOn > 0.004) {
+        const neckH = slab.neck * PHOTO_HEIGHT;
+        const bodyH = neckH / OPEN_GLASS;
+        open.body.set(openTex, openOn, bodyH, calm ? 1 : Math.max(0.001, c.openFill), 0.3);
+        open.cap.set(openCapTex, openOn, (OPEN_CAP_H * PHOTO_HEIGHT) / OPEN_CAP_FILL, 1, 0.6);
+        const up = calm ? 0 : c.capRaise;
+        // phones: the title sits above the bottle, so the cap floats lower and to the side
+        const rise = story.mobile ? 0.5 : 0.95;
+        open.cap.group.position.set(up * (story.mobile ? 0.42 : 0.32), neckH - 0.02 + up * rise, up * 0.15);
+        open.cap.group.rotation.set(0, 0, -up * 0.35);
+        open.pivot.rotation.set(0, -c.rotY + idle, -c.tiltZ * 0.5, "YXZ");
+      }
     }
 
     camera.position.set(c.camX, c.camY, c.camZ);
@@ -600,7 +645,7 @@ function Rig() {
       mesh.lookAt(0, 0.72, 0);
       mesh.rotateX(-0.22);
       mesh.scale.set(0.82, 1.45, 0.72);
-      mesh.visible = b > 0.01 && !photos;
+      mesh.visible = b > 0.01 && photosFailed;
       mats.flesh.opacity = smoothstep(0, 0.35, b);
     });
 
@@ -616,7 +661,7 @@ function Rig() {
       if (photos) ts.set(photos[i + 1], c.trio, PHOTO_HEIGHT);
       ts.group.visible = !!photos;
       t.children.forEach((child) => {
-        if (child !== ts.group) child.visible = !photos;
+        if (child !== ts.group) child.visible = photosFailed;
       });
       t.scale.setScalar(c.scale * (0.92 + 0.08 * c.trio));
     });
@@ -660,6 +705,7 @@ function Rig() {
           </group>
         </group>
         <primitive object={slab.group} visible={false} />
+        <primitive object={open.pivot} />
         {[0, 1].map((i) => (
           <mesh
             key={i}

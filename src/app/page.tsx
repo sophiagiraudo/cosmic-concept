@@ -47,6 +47,12 @@ export default function Page() {
             aria-label="Campaign film: Kylie Jenner holds the chrome Cosmic bottle to her face, then the bottle rises from a splash of water (© Kylie Cosmetics)"
           />
         </div>
+        {/* after the film: Kylie holds Cosmic up to the light; a slow drift and a passing light keep it alive */}
+        <div className="backdrop__video backdrop__portrait">
+          {/* eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized WebP */}
+          <img src={asset("/photos/cosmic-portrait.webp")} alt="" decoding="async" fetchPriority="low" />
+          <span className="backdrop__sweep" aria-hidden />
+        </div>
         {/* the stills load once the visitor nears the collection (data-src, set by ScrollDirector) */}
         {/* eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized WebP */}
         <img className="backdrop__video backdrop__still backdrop__still--pink" data-src={asset("/photos/cosmic-pink-shadow.webp")} alt="" decoding="async" />
@@ -61,6 +67,15 @@ export default function Page() {
           aria-hidden="true"
           tabIndex={-1}
         />
+        {/* 2.0's second beat: the launch portrait, its bokeh drifting */}
+        <div className="backdrop__video backdrop__banner">
+          {/* eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized WebP */}
+          <img data-src={asset("/photos/cosmic-2-0-banner.webp")} alt="" decoding="async" />
+          <span className="bokeh bokeh--a" aria-hidden />
+          <span className="bokeh bokeh--b" aria-hidden />
+          <span className="bokeh bokeh--c" aria-hidden />
+          <span className="bokeh bokeh--d" aria-hidden />
+        </div>
         <video
           className="backdrop__video"
           src={asset("/video/cosmic-intense.mp4")}
@@ -83,25 +98,27 @@ export default function Page() {
         {/* 01 — silhouette */}
         <section id="silhouette" data-scene className="scene scene--silhouette" aria-labelledby="t-hero">
           <div className="sticky">
-            <div className="hero">
-              <h1 id="t-hero" className="display display--hero" data-fade="-1,0,0.6,0.85">
+            {/* the wordmark and its dusk veil leave together, before the portrait arrives */}
+            <div className="hero" data-fade="-1,0,0.16,0.28">
+              <h1 id="t-hero" className="wordmark">
                 cosmic
+                <span className="wordmark__sub">kylie jenner</span>
               </h1>
-              <p className="hero__legal" data-fade="-1,0,0.6,0.85">
-                Fan-made design concept inspired by COSMIC by Kylie Jenner. Not the official website and not
-                affiliated with, endorsed by or sponsored by Kylie Cosmetics. All trademarks belong to their owners. Campaign film and photography © Kylie Cosmetics.
-              </p>
             </div>
             <p className="cue" data-fade="-1,0,0.04,0.16">
               Scroll to reveal
             </p>
+            <div className="portrait-copy" data-fade="0.36,0.46,0.86,0.98">
+              <p className="kicker">The first Cosmic · March 2024</p>
+              <p className="statement">A bottle made to be held up to the light.</p>
+            </div>
           </div>
         </section>
 
         {/* 02 — matter */}
         <section id="form" data-scene className="scene scene--form" aria-labelledby="t-form">
           <div className="sticky">
-            <Still name="form" alt="The Cosmic bottle taking shape from fine grains of pink glass" />
+            <Still name="form" alt="The open Cosmic bottle, its rose-metal sprayer visible, filling with pink light while its orb cap floats above" />
             <div className="copy copy--left">
               <p className="kicker" data-fade="0,0.06,0.9,0.98">
                 The making
@@ -109,11 +126,11 @@ export default function Page() {
               <h2 id="t-form" className="display display--md" data-fade="0.02,0.1,0.3,0.38">
                 Before glass, there is a gesture.
               </h2>
-              <p className="statement" data-fade="0.34,0.42,0.6,0.68">
-                The sphere lifts away. Grain by grain, the body finds its curves.
+              <p className="statement" data-fade="0.3,0.38,0.56,0.64">
+                The cap comes off. Light fills the glass, curve by curve.
               </p>
-              <p className="statement" data-fade="0.66,0.74,1,1.1">
-                It closes again: a shape made to fit the palm of a hand.
+              <p className="statement" data-fade="0.62,0.7,1,1.1">
+                The orb closes it again: a shape made to fit the palm of a hand.
               </p>
             </div>
             <aside className="footnote" aria-label="About this scene" data-fade="0.04,0.12,0.92,1">
@@ -163,26 +180,27 @@ export default function Page() {
             <article key={f.id} id={f.id} data-step className="step" aria-labelledby={`t-${f.id}`}>
               <div className="sticky">
                 <Still name={f.id} alt={`The ${f.name} bottle, surrounded by objects evoking its notes: ${f.bottle.summary} Product photography © Kylie Cosmetics.`} />
+                {/* revealed line by line as the step scrolls, so every few steps of scroll bring something new */}
                 <div className="variant" data-fade="-0.3,-0.06,0.55,0.66">
-                  <p className="kicker">
+                  <p className="kicker" data-fade="-0.3,-0.06,0.55,0.66">
                     {f.position}
                   </p>
-                  <h3 id={`t-${f.id}`} className="display display--variant">
+                  <h3 id={`t-${f.id}`} className="display display--variant" data-fade="-0.3,-0.06,0.55,0.66">
                     {f.name}
                   </h3>
-                  <p className="variant__meta">
+                  <p className="variant__meta" data-fade="-0.2,0.02,0.55,0.66">
                     <span>{f.family}</span>
                     <span aria-hidden>·</span>
                     <span>{f.launch.label}</span>
                   </p>
-                  <p className="variant__line">{f.line}</p>
-                  <ul className="variant__character" aria-label="Character">
+                  <p className="variant__line" data-fade="0.04,0.12,0.55,0.66">{f.line}</p>
+                  <ul className="variant__character" aria-label="Character" data-fade="0.14,0.22,0.55,0.66">
                     {f.character.map((c) => (
                       <li key={c}>{c}</li>
                     ))}
                   </ul>
-                  <p className="variant__bottle">{f.bottle.summary}</p>
-                  <a className="link" href={f.officialUrl} target="_blank" rel="noopener noreferrer">
+                  <p className="variant__bottle" data-fade="0.26,0.34,0.55,0.66">{f.bottle.summary}</p>
+                  <a className="link" href={f.officialUrl} target="_blank" rel="noopener noreferrer" data-fade="0.3,0.38,0.55,0.66">
                     View on kyliecosmetics.com<span aria-hidden> ↗</span>
                     <span className="sr-only"> (official site, opens in a new tab)</span>
                   </a>
@@ -215,13 +233,13 @@ export default function Page() {
           <div className="sticky">
             <Still name="closing" alt="The three bottles side by side: chrome, clear glass and red (product photography © Kylie Cosmetics)" />
             <div className="closing">
-              <h2 id="t-closing" className="display display--lg" data-fade="0.2,0.4,2,3">
+              <h2 id="t-closing" className="display display--lg" data-fade="0.02,0.16,2,3">
                 One form. Three atmospheres.
               </h2>
-              <p className="statement" data-fade="0.3,0.5,2,3">
+              <p className="statement" data-fade="0.08,0.22,2,3">
                 Cosmic, Cosmic 2.0 and Cosmic Intense share one sculptural silhouette. Each changes the light around it.
               </p>
-              <a className="cta" href={OFFICIAL_SITE} target="_blank" rel="noopener noreferrer" data-fade="0.35,0.55,2,3">
+              <a className="cta" href={OFFICIAL_SITE} target="_blank" rel="noopener noreferrer" data-fade="0.12,0.26,2,3">
                 Discover the collection at kyliecosmetics.com<span aria-hidden> ↗</span>
                 <span className="sr-only"> (official site, opens in a new tab)</span>
               </a>
@@ -252,6 +270,11 @@ export default function Page() {
         <p>
           Unofficial concept experience — design &amp; development by Sofía Giraudo / SENVAIS. Not affiliated with Kylie
           Cosmetics.
+        </p>
+        <p className="footer__legal">
+          Fan-made design concept inspired by COSMIC by Kylie Jenner. Not the official website and not affiliated with,
+          endorsed by or sponsored by Kylie Cosmetics. All trademarks belong to their owners. Campaign film and
+          photography © Kylie Cosmetics.
         </p>
         <p className="footer__credits">
           Product photography and the COSMIC name © Kylie Cosmetics, shown for non-commercial portfolio purposes only.

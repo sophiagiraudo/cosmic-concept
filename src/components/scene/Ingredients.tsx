@@ -1,6 +1,6 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { asset } from "@/lib/asset";
@@ -8,11 +8,12 @@ import { story } from "@/lib/story";
 import { trioShow } from "@/lib/pose";
 import { clamp, smoothstep } from "@/lib/timeline";
 import { makePhotoSolid } from "./photoSolid";
+import { uploadWhenIdle } from "./upload";
 
 /*
  * Each fragrance's "world": its listed notes floating around the bottle, made from the brand's own
  * ingredient photography (© Kylie Cosmetics, from the product pages), cut out by scripts/ingredients.mjs
- * and given volume with the same smooth photo solid as the bottle. They materialise from grains.
+ * and given volume with the same smooth photo solid as the bottle. They fill in like the bottle does.
  */
 
 const NAMES = [
@@ -32,12 +33,14 @@ type Name = (typeof NAMES)[number];
 
 /** per fragrance, in catalogue order: [ingredient, count, world height] */
 const WORLDS: [Name, number, number][][] = [
-  // cosmic — star jasmine, blood orange, golden amber, vanilla musk, cedarwood (sandalwood photo as wood)
-  [["star-jasmine", 2, 0.55], ["blood-orange", 2, 0.6], ["golden-amber", 2, 0.6], ["vanilla", 1, 0.9], ["sandalwood", 1, 0.75]],
+  // cosmic — star jasmine, blood orange, golden amber, vanilla musk, cedarwood (sandalwood photo as wood):
+  // its own note, the wood, is the one shown most
+  [["star-jasmine", 2, 0.55], ["sandalwood", 2, 0.75], ["blood-orange", 1, 0.6], ["vanilla", 1, 0.9]],
   // cosmic 2.0 — pear, pink pepper, vanilla orchid, lavender, amber, sandalwood
   [["pear", 2, 0.42], ["pink-pepper", 1, 0.6], ["vanilla-orchid", 2, 0.75], ["lavender", 2, 0.8], ["amber", 1, 0.6], ["sandalwood", 1, 0.7]],
-  // cosmic intense — star jasmine, blood orange, golden amber, benzoin, vanilla musk
-  [["blood-orange", 2, 0.62], ["golden-amber", 2, 0.62], ["benzoin", 2, 0.55], ["vanilla", 1, 0.9], ["star-jasmine", 2, 0.5]],
+  // cosmic intense — star jasmine, blood orange, golden amber, benzoin, vanilla musk: it shares four notes with
+  // Cosmic (as the brand lists them), so its own note, benzoin, and the amber lead
+  [["benzoin", 3, 0.58], ["golden-amber", 2, 0.62], ["blood-orange", 1, 0.62], ["vanilla", 1, 0.9]],
 ];
 
 /** deterministic pseudo-random */
@@ -48,6 +51,7 @@ function rand(seed: number) {
 
 function useIngredientTextures() {
   const [tex, setTex] = useState<Record<Name, THREE.Texture> | null>(null);
+  const gl = useThree((s) => s.gl);
   useEffect(() => {
     let alive = true;
     const loader = new THREE.TextureLoader();
@@ -58,6 +62,7 @@ function useIngredientTextures() {
           t.colorSpace = THREE.SRGBColorSpace;
           t.anisotropy = 4;
         });
+        uploadWhenIdle(gl, list);
         setTex(Object.fromEntries(NAMES.map((n, i) => [n, list[i]])) as Record<Name, THREE.Texture>);
       })
       .catch(() => {
@@ -66,7 +71,7 @@ function useIngredientTextures() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [gl]);
   return tex;
 }
 
@@ -94,11 +99,11 @@ export function Ingredients({ follow }: { follow: React.RefObject<THREE.Group | 
       for (const [name, count, height] of world) {
         for (let i = 0; i < count; i++, slot++, seed++) {
           // a loose ring around the bottle, leaving the bottle and the copy column (left) clear
-          const a = (slot / total) * Math.PI * 2 + rand(seed) * 0.5;
-          const radius = 1.35 + rand(seed + 7) * 0.8;
-          const base = new THREE.Vector3(Math.cos(a) * radius, 0.1 + rand(seed + 3) * 2.0, Math.sin(a) * radius * 0.5 - 0.2);
-          if (Math.abs(base.x) < 1.05) base.x = Math.sign(base.x || 1) * (1.05 + rand(seed + 9) * 0.5);
-          if (base.x < -1.6) base.x = -1.6 + rand(seed + 21) * 0.3;
+          const a = (slot / total) * Math.PI * 2 + rand(seed) * 0.35;
+          const radius = 1.7 + rand(seed + 7) * 0.9;
+          const base = new THREE.Vector3(Math.cos(a) * radius, -0.2 + rand(seed + 3) * 2.6, Math.sin(a) * radius * 0.5 - 0.2);
+          if (Math.abs(base.x) < 1.25) base.x = Math.sign(base.x || 1) * (1.25 + rand(seed + 9) * 0.6);
+          if (base.x < -1.9) base.x = -1.9 + rand(seed + 21) * 0.3;
           const solid = makePhotoSolid();
           solid.group.visible = false;
           list.push({
@@ -114,6 +119,22 @@ export function Ingredients({ follow }: { follow: React.RefObject<THREE.Group | 
         }
       }
     });
+    // give every object its own air: push apart any two of the same world that sit too close
+    for (let pass = 0; pass < 24; pass++)
+      for (const a of list)
+        for (const b of list) {
+          if (a === b || a.world !== b.world) continue;
+          const dx = b.base.x - a.base.x;
+          const dy = b.base.y - a.base.y;
+          const d = Math.hypot(dx, dy) || 0.001;
+          const min = (a.height + b.height) * 0.62;
+          if (d >= min) continue;
+          const push = (min - d) / 2;
+          a.base.x -= (dx / d) * push;
+          a.base.y -= (dy / d) * push;
+          b.base.x += (dx / d) * push;
+          b.base.y += (dy / d) * push;
+        }
     return list;
   }, []);
 
@@ -147,8 +168,10 @@ export function Ingredients({ follow }: { follow: React.RefObject<THREE.Group | 
     const calm = story.reducedMotion;
     const k = 1 - Math.exp(-4 * Math.min(dt, 1 / 20));
 
+    // in the collection 2.0 is told by its trio and its launch portrait: its ingredients wait for the notes
+    const inNotes = p.notes > 0.02;
     items.forEach((it, i) => {
-      const target = inWorld * clamp(1 - Math.abs(value - it.world) * 1.6, 0, 1);
+      const target = inWorld * clamp(1 - Math.abs(value - it.world) * 1.6, 0, 1) * (it.world === 1 && !inNotes ? 0 : 1);
       shown.current[i] += (target - shown.current[i]) * k;
       const s = shown.current[i];
       const visible = s > 0.01;

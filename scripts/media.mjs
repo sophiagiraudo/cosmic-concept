@@ -1,6 +1,6 @@
 /**
  * Campaign media for the backdrops (© Kylie Cosmetics, from kyliecosmetics.com), sized for the web.
- *   - the hero: a seamless loop of the Cosmic 2.0 film's portrait, and its first frame as the poster
+ *   - the hero poster: the first frame of the wide Cosmic 2.0 film (the hero plays the whole film)
  *   - the Cosmic "pink shadow" still and the 2.0 "the scent" still
  *   - the 2.0 pen spray, cut out of the 2.0 size photograph with a local segmentation model
  *   - the three films, re-encoded from the 4K originals to web sizes (ffmpeg-static, H.264)
@@ -19,11 +19,6 @@ const encode = (src, out, scale) =>
   execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vf", `scale=${scale}:flags=lanczos`, "-an",
     "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "29", "-maxrate", "3.5M", "-bufsize", "7M",
     "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]);
-// hero: the film's portrait (its first 2.4 s), played forward then backward so the loop has no cut
-execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", "assets-in/media/2-0-7ea9c418c7d84c97b4300dbe7c64f960.mp4",
-  "-filter_complex", "[0:v]trim=0:2.4,setpts=PTS-STARTPTS,scale=1600:-2:flags=lanczos,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0[v]",
-  "-map", "[v]", "-an", "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "27", "-maxrate", "3.5M", "-bufsize", "7M",
-  "-pix_fmt", "yuv420p", "-movflags", "+faststart", "public/video/cosmic-hero-face.mp4"]);
 encode("assets-in/media/2-0-7ea9c418c7d84c97b4300dbe7c64f960.mp4", "public/video/cosmic-2-0-splash.mp4", "1600:-2"); // 2.0 film, wide
 encode("assets-in/media/intense-4k.mp4", "public/video/cosmic-intense.mp4", "1600:-2");
 const write = async (pipeline, file) => {
@@ -43,6 +38,6 @@ await write(
   "public/products/cosmic-2-0-pen.webp",
 );
 
-// hero poster: the loop's first frame
-const frame = execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", "public/video/cosmic-hero-face.mp4", "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"]);
+// hero poster: the wide film's first frame (the hero plays the whole film)
+const frame = execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", "public/video/cosmic-2-0-splash.mp4", "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"]);
 await write(sharp(frame).webp({ quality: 74 }), "public/photos/cosmic-hero-poster.webp");

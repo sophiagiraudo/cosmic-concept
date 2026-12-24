@@ -61,7 +61,7 @@ el INP cumple en mobile siempre y en desktop salvo la intermitencia de arriba.
 
 ### Mejoras de rendimiento de esta pasada (film, fotos y trío)
 
-- Films reencodeados a resolución web: hero = loop del retrato de 2.0, 1600×900, 0,6 MB; 2.0 → 1600×900, 4,2 MB;
+- Films reencodeados a resolución web: hero = el film de 2.0 completo (el mismo archivo que la colección); 2.0 → 1600×900, 4,2 MB;
   Intense 4K → 1600×900, 0,4 MB.
 - Las capas de fondo en opacidad 0 se sacan de la composición (`visibility: hidden`), y las fotos de
   fondo se piden recién al acercarse a la colección (`data-src`).

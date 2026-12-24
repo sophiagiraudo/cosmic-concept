@@ -13,6 +13,7 @@ import { Ingredients } from "./Ingredients";
 import { Warmup } from "./Warmup";
 import { makePhotoSolid } from "./photoSolid";
 import { applyBody, applyCap, createResolved, resolveMaterial, variantResolved } from "./materials";
+import { asset } from "@/lib/asset";
 
 const damp = THREE.MathUtils.damp;
 /** ?debug=noiris,opaque — isolates rendering issues during QA */
@@ -327,7 +328,7 @@ function Cap({ material }: { material: THREE.Material }) {
 /* ---------------------------------------------------------------- product photographs */
 
 /** Official product photography (© Kylie Cosmetics), cut out by scripts/cutouts.mjs. One per fragrance, in catalogue order. */
-const PHOTO_SRC = fragrances.map((f) => `/products/${f.id}-50.webp`);
+const PHOTO_SRC = fragrances.map((f) => asset(`/products/${f.id}-50.webp`));
 /** world height the photograph is drawn at: the full bottle, cap included */
 const PHOTO_HEIGHT = TOTAL_HEIGHT * 1.01;
 
@@ -369,7 +370,7 @@ function Rig() {
   // the procedural body renders at once; the image-to-3D body replaces it when it arrives
   useEffect(() => {
     let alive = true;
-    fetch("/models/cosmic-body.bin")
+    fetch(asset("/models/cosmic-body.bin"))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
       .then((buf) => {
         if (!alive) return;

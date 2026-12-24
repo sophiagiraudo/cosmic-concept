@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore, type KeyboardEven
 import { fragrances } from "@/data/fragrances";
 import { getServerSnapshot, getSnapshot, SCENE_LABELS, SCENES, story, subscribe } from "@/lib/story";
 import { variantScrollTarget } from "@/lib/timeline";
+import { asset } from "@/lib/asset";
 
 const useUi = () => useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
@@ -27,7 +28,7 @@ export function Chapter() {
 /* ------------------------------------------------------------ swatch */
 
 export function Swatch({ id }: { id: string }) {
-  return <span className={`swatch swatch--${id}`} aria-hidden />;
+  return <span className={`swatch swatch--${id}`} style={{ backgroundImage: `url("${asset(`/swatches/${id}.png`)}")` }} aria-hidden />;
 }
 
 /* ------------------------------------------------------------ variant selector */

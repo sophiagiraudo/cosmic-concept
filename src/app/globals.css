@@ -677,15 +677,6 @@ body::after {
   flex: none;
   background: center / contain no-repeat;
 }
-.swatch--cosmic {
-  background-image: url("/swatches/cosmic.png");
-}
-.swatch--cosmic-2-0 {
-  background-image: url("/swatches/cosmic-2-0.png");
-}
-.swatch--cosmic-intense {
-  background-image: url("/swatches/cosmic-intense.png");
-}
 
 .selector {
   position: fixed;

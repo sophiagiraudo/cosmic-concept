@@ -1,13 +1,14 @@
 import ScrollDirector from "@/components/ScrollDirector";
 import { Chapter, NotesPanel, Swatch, TurnControls, VariantSelector } from "@/components/ui";
 import { fragrances, OFFICIAL_SITE } from "@/data/fragrances";
+import { asset } from "@/lib/asset";
 
 /** Fallback image shown without WebGL: a render of the scene (3D study, or the official product photo from the object scene on). */
 function Still({ name, alt }: { name: string; alt: string }) {
   return (
     <picture className="still">
-      <source media="(max-width: 760px)" srcSet={`/renders/${name}-m.webp`} />
-      <img src={`/renders/${name}.webp`} alt={alt} loading="lazy" decoding="async" width={1600} height={1000} />
+      <source media="(max-width: 760px)" srcSet={asset(`/renders/${name}-m.webp`)} />
+      <img src={asset(`/renders/${name}.webp`)} alt={alt} loading="lazy" decoding="async" width={1600} height={1000} />
     </picture>
   );
 }
@@ -33,7 +34,7 @@ export default function Page() {
       <div className="backdrop">
         <picture className="backdrop__photo">
           <img
-            src="/photos/kylie-cosmic.webp"
+            src={asset("/photos/kylie-cosmic.webp")}
             alt="Kylie Jenner holding a Cosmic bottle up to the light (campaign photography © Kylie Cosmetics)"
             fetchPriority="high"
             width={1900}
@@ -42,8 +43,8 @@ export default function Page() {
         </picture>
         <video
           className="backdrop__video"
-          src="/video/cosmic-2-0-splash.mp4"
-          poster="/photos/cosmic-2-0-campaign.webp"
+          src={asset("/video/cosmic-2-0-splash.mp4")}
+          poster={asset("/photos/cosmic-2-0-campaign.webp")}
           muted
           loop
           playsInline

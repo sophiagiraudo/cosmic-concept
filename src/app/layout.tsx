@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Courier_Prime, Figtree } from "next/font/google";
 import "./globals.css";
+import { asset } from "@/lib/asset";
 
 /*
  * The brand uses TT Chocolates (commercial, TypeType) for UI and a typewriter mono for note labels.
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
     title: "COSMIC — Unofficial concept experience",
     description:
       "One sculptural form, three atmospheres. A portfolio concept by Sofía Giraudo / SENVAIS. Not affiliated with Kylie Cosmetics.",
-    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "The Cosmic bottle in soft studio light (product photography © Kylie Cosmetics)" }],
+    images: [{ url: asset("/og.jpg"), width: 1200, height: 630, alt: "The Cosmic bottle in soft studio light (product photography © Kylie Cosmetics)" }],
     type: "website",
   },
   robots: { index: false, follow: true },

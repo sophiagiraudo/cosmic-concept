@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-24T23:38:13.278Z",
+  "date": "2026-12-25T00:00:33.942Z",
   "results": [
     {
       "name": "exact footer disclaimer",
@@ -47,16 +47,15 @@
       "ok": true
     },
     {
-      "name": "desktop vitals (lab): LCP 1688 ms (H1.wordmark ), CLS 0.000, INP 336 ms — slowest: keyup on Skip to the fragrances (input delay 309 ms, processing 0 ms)",
-      "ok": false,
-      "detail": "INP over 200 ms"
+      "name": "desktop vitals (lab): LCP 1020 ms (H1.wordmark ), CLS 0.000, INP 152 ms — slowest: keydown on Cosmic Intense (input delay 0 ms, processing 1 ms)",
+      "ok": true
     },
     {
       "name": "mobile: no horizontal overflow",
       "ok": true
     },
     {
-      "name": "mobile vitals (lab, 4× CPU, slow 4G-ish): LCP 1780 ms (H1.wordmark ), CLS 0.000, INP 112 ms",
+      "name": "mobile vitals (lab, 4× CPU, slow 4G-ish): LCP 1392 ms (H1.wordmark ), CLS 0.000, INP 80 ms",
       "ok": true
     },
     {

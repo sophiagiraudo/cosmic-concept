@@ -1,6 +1,6 @@
 import ScrollDirector from "@/components/ScrollDirector";
 import { preload } from "react-dom";
-import { NotesPanel, TrioSpin, TurnControls, VariantSelector } from "@/components/ui";
+import { NotesPanel, TrioSpin, VariantSelector } from "@/components/ui";
 import { fragrances, OFFICIAL_SITE } from "@/data/fragrances";
 import { asset } from "@/lib/asset";
 
@@ -164,7 +164,6 @@ export default function Page() {
                 In the brand&rsquo;s words, it was &ldquo;formed to fit perfectly in the palm of your hand.&rdquo;
               </p>
             </div>
-            <TurnControls />
             <p className="model-note" data-fade="0.02,0.1,0.95,1">
               Product photography © Kylie Cosmetics, given depth for this concept.
             </p>

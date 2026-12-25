@@ -16,7 +16,7 @@ npm run build && npm run test:e2e     # escribe docs/e2e-results.json
 - **Unit (Vitest):** 18/18. Matemática del timeline, contraste WCAG AA de cada paleta y geometría del
   frasco (posiciones finitas en todo el morph; el cuerpo va de la base al cuello y la tapa llega a la
   altura total).
-- **E2E (`scripts/e2e.mjs`):** 16/16 en las últimas 10 corridas seguidas.
+- **E2E (`scripts/e2e.mjs`):** 16/16 en la última corrida (24/12/2026, tras la pasada de transiciones). El check de INP de desktop es intermitente en el headless; ver la nota de Web Vitals.
 
 | Check E2E | |
 |---|---|
@@ -65,7 +65,11 @@ check queda en rojo, y conviene confirmarlo con datos de campo (CrUX / RUM) ahor
 publicado.
 
 Objetivo del brief: LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1. LCP y CLS cumplen en laboratorio; el INP
-cumple en mobile y falla en desktop sólo en el headless por software.
+cumple en mobile, y en desktop el headless por software lo da a veces por encima del umbral.
+
+Última corrida (pasada de transiciones: sin giro del frasco, fundido hacia la foto rosa, quita del
+control de giro): 16/16, desktop LCP 1020 ms, CLS 0, INP 152 ms; mobile LCP 1392 ms, CLS 0, INP 80 ms.
+Una sola corrida no prueba que el INP de desktop quedó resuelto: sigue siendo intermitente.
 
 ### Mejoras de rendimiento de esta pasada (film, fotos y trío)
 

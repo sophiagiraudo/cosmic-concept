@@ -12,7 +12,7 @@ la materia (arcilla) a la forma, del objeto a la colección, de la colección a 
 |---|---|---|---|
 | 01 | Silhouette | Apertura | El frasco aparece desde la oscuridad, "cosmic" en grande y el aviso legal visible |
 | 02 | Matter | La materia se vuelve forma | Un jarrón de arcilla entre dos formas suaves que lo aprietan y lo vuelven frasco (estudio 3D) |
-| 03 | Object | "Pressed, not cut" | El frasco real (foto oficial) con *callouts* ("An orb for a cap") y controles para girarlo |
+| 03 | Object | "Pressed, not cut" | El frasco real (foto oficial) con *callouts* ("An orb for a cap"); al final se funde en la foto rosa oficial, encuadrado sobre el frasco fotografiado |
 | 04 | Collection | Selector de 3 variantes | Cada fragancia con su fondo de caja y su mundo de objetos; el frasco "da vuelta la carta" al cambiar |
 | 05 | Notes | Opening → heart → base | Pestañas por fragancia; partículas por etapa y objetos de notas |
 | 06 | Together | Cierre | Los tres frascos juntos y el link a kyliecosmetics.com |

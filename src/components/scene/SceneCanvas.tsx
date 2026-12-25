@@ -312,7 +312,7 @@ function SoftShadow({ follow }: { follow: React.RefObject<THREE.Group | null> })
     // only under a bottle that is on screen, and never over the campaign photographs and films
     const pose = computePose(story);
     const media = mediaCover(story);
-    const onStage = Math.max(pose.show * pose.grain, pose.open) * (1 - trioShow(story));
+    const onStage = Math.max(pose.show * pose.grain * (1 - pose.still), pose.open) * (1 - trioShow(story));
     (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - pose.form.clay * 0.4) * onStage * (1 - Math.max(media.photo, media.video));
   });
   return (
@@ -367,7 +367,8 @@ function usePhotos() {
 /** resting lean per fragrance (radians), so the three bottles don't all stand the same way */
 const LEAN = [0, -0.13, 0.11];
 /** the furthest a variant turn goes before the next photograph takes over (never edge-on) */
-const TURN_MAX = 0.62;
+/** a variant change: the bottle slides this far aside (world units) as the next one slides in from the other side */
+const SLIDE = 1.1;
 
 /** The 2.0 trio, after the brand's size photograph: three bottles float around the pen spray.
  *  Offsets from the bottle's spot (centre of each object), world height, resting tilt, spin direction, delay. */
@@ -400,11 +401,10 @@ function useTexture(url: string) {
   return tex;
 }
 
-/** the open-bottle photograph: share of its height that is glass (below the sprayer), and its cap's visible height
- *  (as a share of the closed bottle) and the share of the cap image it fills (the cut-out keeps empty rows above) */
-const OPEN_GLASS = 0.66;
+/** the open-bottle photograph (cropped to the bottle, sprayer centred): share of its height that is glass, below the
+ *  sprayer; and the cap's height as a share of the closed bottle */
+const OPEN_GLASS = 0.787;
 const OPEN_CAP_H = 0.25;
-const OPEN_CAP_FILL = 0.62;
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -540,7 +540,7 @@ function Rig() {
     const L = calm ? 30 : 4.2;
     const dtc = Math.min(dt, 1 / 20);
 
-    for (const k of ["rotY", "tiltZ", "x", "y", "scale", "camX", "camY", "camZ", "lookY", "env", "material", "trio", "notes", "notesStage", "photo", "lift", "grain", "show", "open", "openFill", "capRaise"] as const) {
+    for (const k of ["rotY", "tiltZ", "x", "y", "scale", "camX", "camY", "camZ", "lookY", "env", "material", "trio", "notes", "notesStage", "photo", "lift", "grain", "show", "open", "openFill", "capRaise", "still"] as const) {
       c[k] = damp(c[k], target[k], L, dtc);
     }
     for (const k of ["morph", "press", "clay", "bodies", "capLift"] as const) {
@@ -568,13 +568,17 @@ function Rig() {
       const frac = c.material - a;
       const next = frac >= 0.5;
       const t = photos[Math.min(photos.length - 1, next ? a + 1 : a)];
-      // the bottle swings away to TURN_MAX, the next one swings in from the other side
-      const swing = calm ? 0 : next ? -(1 - frac) * 2 * TURN_MAX : frac * 2 * TURN_MAX;
+      // the photograph never turns (its edges would show): the bottle slides aside and fades, the next one slides in
+      const slide = calm ? 0 : next ? (1 - frac) * 2 * SLIDE : -frac * 2 * SLIDE;
       const atSwap = 1 - Math.abs(frac - 0.5) * 2;
-      const dip = calm ? 1 : 1 - 0.4 * smoothstep(0.7, 1, atSwap);
+      const dip = calm ? 1 : 1 - smoothstep(0.45, 0.95, atSwap);
       const lean = THREE.MathUtils.lerp(LEAN[a] ?? 0, LEAN[a + 1] ?? LEAN[a] ?? 0, smoothstep(0, 1, frac));
       const time = state.clock.elapsedTime;
-      const idle = calm ? 0 : Math.sin(time * 0.45) * 0.16;
+      // at rest it drifts gently sideways and barely sways, so the photograph always faces the camera
+      const idle = calm ? 0 : Math.sin(time * 0.45) * 0.035;
+      const drift = (calm ? 0 : Math.sin(time * 0.32) * 0.05) + slide;
+      // the drift is a screen-space offset: undo the rig's own turn so it moves sideways, not in depth
+      const local = (gx: number) => [(gx * Math.cos(c.rotY)) / Math.max(c.scale, 0.01), (gx * Math.sin(c.rotY)) / Math.max(c.scale, 0.01)] as const;
       // the first bottle fades in softly once its photograph is ready
       if (intro.current < 0) intro.current = time;
       const appear = calm ? 1 : smoothstep(0, 1.4, time - intro.current);
@@ -582,7 +586,7 @@ function Rig() {
       const backOpacity = THREE.MathUtils.lerp(0.3, 1, clamp(c.material));
       // 2.0 in the collection: the bottle gives way to the trio
       const trioK = trioShow(story);
-      const opacity = smoothstep(0.25, 1, photoOn) * dip * appear * c.show * (1 - smoothstep(0, 0.6, trioK));
+      const opacity = smoothstep(0.25, 1, photoOn) * dip * appear * c.show * (1 - c.still) * (1 - smoothstep(0, 0.6, trioK));
       slab.set(t, opacity, PHOTO_HEIGHT, Math.min(c.grain, 1 - trioK * 0.85), backOpacity);
       slab.group.visible = photoOn > 0.01;
       // (the sphere lifting off is kept in code but not used: the real cap screws onto a sprayer we cannot verify)
@@ -596,8 +600,10 @@ function Rig() {
       const py = ((neck + 1) / 2) * PHOTO_HEIGHT;
       capSolid.group.rotation.set(0, 0, tip);
       capSolid.group.position.set(c.lift * 0.3 + py * Math.sin(tip), c.lift * 0.5 + py * (1 - Math.cos(tip)), c.lift * 0.2);
-      // counter the group spin so the label faces the camera, then lean and swing in its own frame
-      slab.group.rotation.set(0, -c.rotY + swing + idle, lean - c.tiltZ * 0.5, "YXZ");
+      // counter the group spin so the label faces the camera, then lean in its own frame
+      slab.group.rotation.set(0, -c.rotY + idle, lean - c.tiltZ * 0.5, "YXZ");
+      const [sx, sz] = local(drift);
+      slab.group.position.set(sx, 0, sz);
 
       // the making: the open bottle stands where the closed one will be; its glass matches the closed
       // bottle's glass height, its rose-metal sprayer rises above, and the orb cap floats, then closes it
@@ -607,13 +613,15 @@ function Rig() {
         const neckH = slab.neck * PHOTO_HEIGHT;
         const bodyH = neckH / OPEN_GLASS;
         open.body.set(openTex, openOn, bodyH, calm ? 1 : Math.max(0.001, c.openFill), 0.3);
-        open.cap.set(openCapTex, openOn, (OPEN_CAP_H * PHOTO_HEIGHT) / OPEN_CAP_FILL, 1, 0.6);
+        open.cap.set(openCapTex, openOn, OPEN_CAP_H * PHOTO_HEIGHT, 1, 0.6);
         const up = calm ? 0 : c.capRaise;
-        // phones: the title sits above the bottle, so the cap floats lower and to the side
-        const rise = story.mobile ? 0.5 : 0.95;
-        open.cap.group.position.set(up * (story.mobile ? 0.42 : 0.32), neckH - 0.02 + up * rise, up * 0.15);
-        open.cap.group.rotation.set(0, 0, -up * 0.35);
+        // the orb floats straight above the sprayer and comes down onto it (phones: lower, under the title)
+        const rise = story.mobile ? 0.42 : 0.62;
+        open.cap.group.position.set(0, neckH - 0.02 + up * rise, 0.02 + up * 0.1);
+        open.cap.group.rotation.set(0, 0, -up * 0.08);
         open.pivot.rotation.set(0, -c.rotY + idle, -c.tiltZ * 0.5, "YXZ");
+        const [ox, oz] = local(drift);
+        open.pivot.position.set(ox, 0, oz);
       }
     }
 
@@ -691,7 +699,8 @@ function Rig() {
       }
       pv.rotation.set(0, sway, L2.tilt + turn);
       solid.group.position.y = -h / 2;
-      solid.set(tex, smoothstep(0, 0.4, k2), h, smoothstep(0.05, 1, k2));
+      // the trio mostly fades in and out; the light fill only finishes the last part
+      solid.set(tex, smoothstep(0, 0.7, k2), h, smoothstep(0, 0.45, k2));
     });
   });
 

@@ -38,8 +38,10 @@ export interface Pose {
   open: number;
   openFill: number;
   capRaise: number;
-  /** the making: how full the bottle is with light (1 = whole, towards 0 = empty to its base) */
+  /** how full the bottle is with light (1 = whole, towards 0 = empty to its base) */
   grain: number;
+  /** the bottle has handed over to Cosmic's pink photograph (it is framed exactly over the photographed bottle, then fades) */
+  still: number;
 }
 
 const TAU = Math.PI * 2;
@@ -90,6 +92,8 @@ export function computePose(s: StoryState): Pose {
   y = lerp(y, m ? 0.6 : 0, inNotes);
   x = lerp(x, 0, inClosing);
   y = lerp(y, m ? 0.25 : -0.1, inClosing);
+  // phones, the making: the open bottle sits lower, so its floating cap clears the title
+  if (m) y -= 0.32 * smoothstep(0, 0.06, p.form) * (1 - smoothstep(0.9, 1, p.form));
 
   let scale = lerp(m ? 0.5 : 1.05, 1, toCentre);
   scale = lerp(scale, m ? 0.78 : 1, inCollection);
@@ -106,21 +110,21 @@ export function computePose(s: StoryState): Pose {
     [0.3, m ? 6.2 : 4.4],
     [0.42, m ? 6.6 : 4.8],
     [0.64, m ? 6.6 : 4.8],
-    [0.86, m ? 9.6 : 7.4],
+    [0.86, m ? STILL_FRAME.mZ : STILL_FRAME.z],
   ]);
   const objY = keyframes(p.object, [
     [0, 1.7],
     [0.3, 1.7],
     [0.42, 0.75],
     [0.64, 0.75],
-    [0.86, 0.95],
+    [0.86, m ? STILL_FRAME.mY : STILL_FRAME.y],
   ]);
   const objLook = keyframes(p.object, [
     [0, 1.72],
     [0.3, 1.72],
     [0.42, 0.78],
     [0.64, 0.78],
-    [0.86, 0.9],
+    [0.86, m ? STILL_FRAME.mLook : STILL_FRAME.look],
   ]);
   camZ = lerp(camZ, objZ, inObject);
   camY = lerp(camY, objY, inObject);
@@ -159,8 +163,9 @@ export function computePose(s: StoryState): Pose {
     photo: 1,
     // the closed bottle's own cap never lifts: the making uses the official photograph of the open bottle
     lift: 0,
-    // the closed bottle drains away before Cosmic's photograph, stays out through 2.0 (its trio), fills again for Intense
-    grain: 1 - Math.max(cosmicStill(s), inCollection * (1 - smoothstep(0, 0.06, p.notes)) * (1 - smoothstep(1.3, 1.75, s.variant))),
+    // the closed bottle stays out through Cosmic's photograph and 2.0 (its trio), and fills again for Intense
+    grain: 1 - inCollection * (1 - smoothstep(0, 0.06, p.notes)) * (1 - smoothstep(1.3, 1.75, s.variant)),
+    still: handOver(s),
     show: Math.max(1 - smoothstep(0.16, 0.28, p.silhouette), smoothstep(0.86, 0.95, p.form)),
     open: smoothstep(0, 0.04, p.form) * (1 - smoothstep(0.86, 0.95, p.form)),
     openFill: smoothstep(0.02, 0.38, p.form),
@@ -197,24 +202,37 @@ export function mediaCover(s: StoryState) {
   return { photo, videos, video: Math.max(...videos) };
 }
 
+/**
+ * Camera at the end of the object scene: the bottle stands exactly where Cosmic's pink photograph shows it
+ * (desktop: the photo fills the height, its bottle spans 15-84 % of it; phones: the photo is 44 vh tall at 43 %).
+ */
+const STILL_FRAME = { z: 5.58, y: 1.5, look: 1.175, mZ: 10.85, mY: 1.0, mLook: 0.78 };
+
+/** The live bottle melts into the photograph: it fades once the photo is under it, and returns for Intense and the notes. */
+function handOver(s: StoryState) {
+  const p = s.progress;
+  return smoothstep(0.86, 0.96, p.object) * (1 - smoothstep(1.3, 1.75, s.variant)) * (1 - smoothstep(0, 0.06, p.notes));
+}
+
 /** Cosmic's pink photograph: it takes over from the bottle at the end of the object scene and holds Cosmic's step. */
 export function cosmicStill(s: StoryState) {
   const p = s.progress;
-  const arrive = smoothstep(0.86, 0.97, p.object);
+  const arrive = smoothstep(0.76, 0.9, p.object);
   const leave = Math.max(smoothstep(0.45, 0.85, s.variant), smoothstep(0, 0.06, p.notes));
   return arrive * (1 - leave);
 }
 
 /** 2.0's second beat in the collection: the launch portrait among bokeh takes over from the trio and the splash. */
 export function banner20(s: StoryState) {
-  return smoothstep(0.24, 0.36, s.steps[1] ?? 0);
+  return smoothstep(0.16, 0.44, s.steps[1] ?? 0);
 }
 
 /** The 2.0 trio (three bottles around the pen spray): while 2.0 rests in the collection, before its second beat. */
 export function trioShow(s: StoryState) {
   const p = s.progress;
   const inCollection = smoothstep(0.02, 0.08, p.collection) * (1 - smoothstep(0, 0.05, p.notes));
-  return inCollection * smoothstep(0.62, 0.92, 1 - Math.abs(s.variant - 1)) * (1 - banner20(s));
+  // the trio leaves early in the crossfade, so the bottles are gone before the portrait fills the screen
+  return inCollection * smoothstep(0.62, 0.92, 1 - Math.abs(s.variant - 1)) * (1 - smoothstep(0.1, 0.26, s.steps[1] ?? 0));
 }
 
 /** Variant palette for a continuous index, swapping in step with the material. */

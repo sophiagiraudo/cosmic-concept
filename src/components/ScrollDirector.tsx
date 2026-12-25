@@ -179,6 +179,8 @@ export default function ScrollDirector() {
         if (vo !== lastVideo[i]) {
           lastVideo[i] = vo;
           video.style.opacity = vo;
+          // drives the layer's slow settle (scale) as it arrives, so one image dissolves into the next
+          video.style.setProperty("--in", vo);
           // a layer at zero is taken out of compositing (a full-screen mask or filter still costs a frame)
           video.style.visibility = vo === "0.000" ? "hidden" : "";
         }

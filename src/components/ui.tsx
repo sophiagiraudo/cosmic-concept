@@ -155,56 +155,6 @@ export function NotesPanel() {
   );
 }
 
-/* ------------------------------------------------------------ object controls */
-
-export function TurnControls() {
-  const zone = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = zone.current;
-    if (!el) return;
-    let x0: number | null = null;
-    const down = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      x0 = e.clientX;
-    };
-    const move = (e: PointerEvent) => {
-      if (x0 === null) return;
-      story.spin += (e.clientX - x0) * 0.008;
-      x0 = e.clientX;
-    };
-    const up = () => {
-      x0 = null;
-    };
-    el.addEventListener("pointerdown", down);
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-    return () => {
-      el.removeEventListener("pointerdown", down);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-    };
-  }, []);
-  const turn = (dir: number) => {
-    story.spin += dir * (Math.PI / 4);
-  };
-  return (
-    <>
-      <div ref={zone} className="turn-zone" aria-hidden />
-      <div className="turn">
-        <span className="turn__hint">Drag the object, or turn it</span>
-        <button type="button" onClick={() => turn(-1)} aria-label="Turn the bottle left">
-          ←
-        </button>
-        <button type="button" onClick={() => turn(1)} aria-label="Turn the bottle right">
-          →
-        </button>
-      </div>
-    </>
-  );
-}
-
 /* ------------------------------------------------------------ 2.0 trio */
 
 /** Cosmic 2.0: three bottles float around the pen spray; a tap sets the bottles spinning, the pen stays still. */
